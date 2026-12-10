@@ -80,17 +80,3 @@ For every successful transfer of `x` cents from A to B, the new balances are `A 
 | NewRecipient | Sender has never paid this recipient before | 20 |
 
 Scores are capped at 100. LOW = 0–29, REVIEW = 30–59, HIGH = 60–100. Treasury funding is excluded from risk scoring. These are arbitrary demonstration rules, not calibrated probabilities, legal thresholds, or validated fraud indicators. High-risk payments are flagged for hypothetical review, not blocked.
-
-## Make it your own
-
-If you are new to Haskell, follow this sequence:
-
-1. Run the demo and tests. Read the `Transfer`, `LedgerError`, and `Ledger` declarations.
-2. Trace `submitTransfer` and predict the two account balances after a payment.
-3. Add your own risk rule, such as a repeated payment amount to the same recipient, with a corresponding test.
-4. Add a `statement ACCOUNT` command that selects payments involving one account using `filter`.
-5. Commit your own changes and verify that CI passes. You should be able to explain how the pure core, `Either`, and replay work before describing the project in an interview.
-
-## Limitations
-
-This is a learning prototype, not a bank or production payment processor. State is in-memory and is lost when the session closes. The treasury represents synthetic money; there is no external payment integration, currency conversion, user authentication, database, cryptographic audit trail, concurrent transaction processing, or trained fraud model. The report is a static snapshot. The current source was reviewed but not compiled in its generation environment because GHC/Cabal were unavailable and network installation failed. The included CI workflow is intended to provide compiler and test verification when pushed to GitHub.
