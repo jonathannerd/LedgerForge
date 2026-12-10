@@ -91,7 +91,7 @@ printHistory l = do
     putStr (show i ++ ". ")
     case e of
       AccountOpened a -> putStrLn ("OPEN " ++ accountName a)
-      TransferPosted r -> printReceipt r
+      _ -> maybe (print e) printReceipt (eventReceipt e)
 
 printReceipt :: Receipt -> IO ()
 printReceipt r = do
