@@ -1,16 +1,78 @@
-name: Haskell CI
+name: LedgerForge CI
+
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
-  test:
+  engine:
+    name: Haskell and PostgreSQL
+    timeout-minutes: 25
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: ledgerforge
+          POSTGRES_USER: ledgerforge
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledgerforge -d ledgerforge"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      LEDGERFORGE_TEST_DATABASE: postgresql://ledgerforge@127.0.0.1:55432/ledgerforge
     steps:
       - uses: actions/checkout@v4
       - uses: haskell-actions/setup@v2
         with:
-          ghc-version: '9.6.7'
-          cabal-version: '3.10.3.0'
+          ghc-version: '9.12.4'
+          cabal-version: '3.14.2.0'
+      - run: sudo apt-get update && sudo apt-get install -y libpq-dev pkg-config
       - run: cabal update
-      - run: cabal build all --enable-tests
-      - run: cabal test all --test-show-details=direct
+      - run: cabal build all --enable-tests --enable-benchmarks -j2
+      - run: cabal test all --test-show-details=direct -j2
       - run: cabal run ledgerforge -- --demo
       - run: cabal run ledgerforge -- --report
+      - run: cabal bench ledgerforge-bench --benchmark-options='--iters 1'
+
+  browser:
+    name: React and Docker Compose
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    env:
+      LEDGERFORGE_E2E_URL: http://127.0.0.1:8080
+      LEDGERFORGE_WEB_PORT: 8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        run: npm ci && npm run lint && npm run typecheck && npm test && npm run build
+      - run: docker compose config --quiet
+      - run: docker compose up --build --detach
+      - run: |
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:8080/api/ready; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - working-directory: web
+        run: npx playwright install --with-deps chromium
+      - working-directory: web
+        run: npm run test:e2e
+      - if: failure()
+        run: docker compose logs
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: web/test-results/
+          if-no-files-found: ignore
+      - if: always()
+        run: docker compose down

@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: ledgerforge
+      POSTGRES_DB: ledgerforge
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - ledger-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ledgerforge -d ledgerforge"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: backend
+    environment:
+      DATABASE_URL: postgresql://ledgerforge@db:5432/ledgerforge
+      LEDGERFORGE_SEED: "${LEDGERFORGE_SEED:-1}"
+    depends_on:
+      db:
+        condition: service_healthy
+    init: true
+
+  web:
+    build:
+      context: .
+      target: frontend
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${LEDGERFORGE_WEB_PORT:-8080}:80"
+
+volumes:
+  ledger-data:
