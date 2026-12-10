@@ -2,10 +2,13 @@ FROM haskell:9.12.4-slim-bookworm AS backend-build
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev pkg-config \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
+RUN cabal update
 COPY ledgerforge.cabal cabal.project ./
-RUN cabal update && cabal build --only-dependencies ledgerforge-server -j2
 COPY src ./src
 COPY server ./server
+COPY app ./app
+COPY test ./test
+COPY bench ./bench
 COPY migrations ./migrations
 RUN cabal build ledgerforge-server -j2 \
     && cp "$(cabal list-bin ledgerforge-server)" /usr/local/bin/ledgerforge-server
