@@ -62,7 +62,7 @@ The accounting argument is an informal induction on accepted commands. The imple
 
 The reference scenario has 240 labelled payments. It includes routine payments, legitimate cycles and large payments, deliberately oversized cyclic exits, and lower-value suspicious outliers. At the high-risk cutoff of 60, the reference produced **8 true positives, 2 false positives, 228 true negatives, and 2 false negatives**. That is **80% precision, 80% recall, and a 0.87% false-positive rate**. At the lower cutoff of 30, the workspace queues a payment for review.
 
-These results characterize this seeded, synthetic scenario. The simulator also reports its own confusion matrix. A fast workload can trigger many velocity alerts, making the effect of timing and concurrency visible. Scores are additive rule weights capped at 100. They are intended for investigation and never block payments.
+These results characterize this seeded, synthetic scenario. The simulator also reports its own confusion matrix. A fast workload can trigger many velocity alerts, making the effect of timing and concurrency visible. Long workloads can also exhaust wallets through routine traffic, so the total rejection count can exceed deliberate overdraft injections. Scores are additive rule weights capped at 100. They are intended for investigation and never block payments.
 
 ## Develop locally
 
@@ -136,7 +136,7 @@ npx playwright install chromium
 LEDGERFORGE_E2E_URL=http://127.0.0.1:8080 npm run test:e2e
 ```
 
-The PostgreSQL integration test creates and removes an isolated schema. The browser test uses a running seeded workspace, writes synthetic payments, and starts an in-memory simulation. CI builds and tests the engine on PostgreSQL, checks the original CLI, builds Docker Compose, and runs the browser suite against the composed services.
+The PostgreSQL integration test creates and removes an isolated schema. The browser test uses a running seeded workspace, writes synthetic payments, and starts an in-memory simulation. CI builds and tests the engine on PostgreSQL, checks the original CLI, builds Docker Compose, and runs the browser suite against the composed services, including keyboard navigation and automated accessibility checks in both themes.
 
 Criterion measured these in-process workloads on an Apple M4 with GHC 9.12.4, Cabal's default library optimization, and two RTS capabilities. Values are mean times with the reported bootstrap confidence intervals. [Raw Criterion CSV](docs/criterion-m4.csv)
 

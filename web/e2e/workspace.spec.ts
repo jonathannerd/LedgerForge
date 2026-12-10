@@ -1,3 +1,4 @@
+import { AxeBuilder } from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 test('posts, retries, reverses, schedules, and verifies payments against PostgreSQL', async ({ page, request }) => {
@@ -81,7 +82,13 @@ test('navigates on mobile and persists the selected color mode', async ({ page }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()
-  await page.getByRole('button', { name: 'Toggle navigation' }).click()
+  const menu = page.getByRole('button', { name: 'Toggle navigation' })
+  await menu.click()
+  await expect(page.getByRole('link', { name: 'Overview', exact: true })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeFocused()
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await menu.click()
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await page.getByRole('link', { name: 'Network' }).click()
   await expect(page.getByRole('heading', { name: 'Payment flows' })).toBeVisible()
@@ -91,4 +98,24 @@ test('navigates on mobile and persists the selected color mode', async ({ page }
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect(page.getByRole('heading', { name: 'Payment flows' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('checks the workspace for automated accessibility violations in both themes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const routes = [
+    ['overview', 'Recent payments'], ['transactions', 'Transactions'], ['accounts', 'Customer wallets'],
+    ['network', 'Payment flows'], ['fraud', 'Risk activity'], ['journal', 'Integrity verified'], ['lab', 'Run telemetry'],
+  ]
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') await page.getByRole('button', { name: 'Dark mode' }).click()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    for (const [route, heading] of routes) {
+      await page.goto(`/#${route}`)
+      await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
+      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(result.violations.map(violation => ({ rule: violation.id, nodes: violation.nodes.map(node => node.target) })),
+        `${theme} mode, ${route}`).toEqual([])
+    }
+  }
 })

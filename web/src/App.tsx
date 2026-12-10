@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Activity, ArrowLeftRight, BookOpen, FlaskConical, GitFork, Layers3, LayoutDashboard, Menu, Moon, ScanLine, Sun, WalletCards, X } from 'lucide-react'
 import type { Transaction } from './api'
 import { Accounts } from './Accounts'
@@ -27,6 +27,7 @@ export function App() {
   const [page, setPage] = useState(currentPage)
   const [theme, setTheme] = useState(() => localStorage.getItem('ledgerforge-theme') ?? 'light')
   const [menu, setMenu] = useState(false)
+  const menuToggle = useRef<HTMLButtonElement>(null)
   const [form, setForm] = useState(false)
   const [picked, setPicked] = useState<Transaction | null>(null)
   const [revision, setRevision] = useState(0)
@@ -36,10 +37,27 @@ export function App() {
   const selected = pages.find(item => item.id === page)!
   const refresh = () => setRevision(value => value + 1)
   useEffect(() => {
-    const navigate = () => { setPage(currentPage()); setMenu(false); window.scrollTo(0, 0) }
+    const navigate = () => {
+      setPage(currentPage())
+      setMenu(false)
+      window.scrollTo(0, 0)
+      document.getElementById('main-content')?.focus()
+    }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
+  useEffect(() => {
+    if (!menu) return
+    document.querySelector<HTMLElement>('.sidebar [aria-current="page"]')?.focus()
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMenu(false)
+        menuToggle.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [menu])
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('ledgerforge-theme', theme)
@@ -58,7 +76,7 @@ export function App() {
 
   return <div className="app">
     <a className="skip" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
-    {menu && <button className="menu-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
+    {menu && <button className="menu-backdrop" onClick={() => { setMenu(false); menuToggle.current?.focus() }} aria-label="Close navigation" />}
     <aside className={`sidebar ${menu ? 'menu-open' : ''}`} id="navigation-sidebar">
       <a className="brand" href="#overview"><span className="brand-mark"><Layers3 size={22} strokeWidth={2.2} /></span><span>LedgerForge<small>Financial intelligence</small></span></a>
       <nav aria-label="Workspace navigation">
@@ -75,7 +93,7 @@ export function App() {
     <div className="shell">
       <div className="topbar">
         <div className="breadcrumb">
-          <button className="icon-button menu-toggle" onClick={() => setMenu(!menu)} aria-controls="navigation-sidebar" aria-expanded={menu} aria-label="Toggle navigation">{menu ? <X size={21} /> : <Menu size={21} />}</button>
+          <button className="icon-button menu-toggle" ref={menuToggle} onClick={() => setMenu(!menu)} aria-controls="navigation-sidebar" aria-expanded={menu} aria-label="Toggle navigation">{menu ? <X size={21} /> : <Menu size={21} />}</button>
           <span>Workspace</span><span className="slash">/</span><strong>{selected.title}</strong>
         </div>
         <div className={`connection ${connection}`} role="status"><span /><Activity size={15} aria-hidden />
