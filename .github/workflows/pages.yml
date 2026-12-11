@@ -32,11 +32,11 @@ jobs:
         id: haskell
         with:
           ghc-version: '9.12.4'
-          cabal-version: '3.14.2.0'
+          cabal-version: '3.18.2.0'
       - uses: actions/cache@v4
         with:
           path: ${{ steps.haskell.outputs.cabal-store }}
-          key: ${{ runner.os }}-ghc-9.12.4-fixture-${{ hashFiles('cabal.project', 'ledgerforge.cabal') }}
+          key: ${{ runner.os }}-ghc-9.12.4-fixture-cabal318-${{ hashFiles('cabal.project', 'ledgerforge.cabal') }}
           restore-keys: ${{ runner.os }}-ghc-9.12.4-fixture-
       - run: sudo apt-get update && sudo apt-get install -y libpq-dev pkg-config
       - run: |

@@ -30,7 +30,7 @@ Open [127.0.0.1:8080](http://127.0.0.1:8080). An empty workspace is seeded with 
 
 ### Native development and original CLI
 
-Use GHC 9.12.4, Cabal, PostgreSQL 17 with `libpq` development headers, and Node.js 24. Point the API at a local database you have created:
+Use GHC 9.12.4, Cabal 3.18.2.0, PostgreSQL 17 with `libpq` development headers, and Node.js 24. Point the API at a local database you have created:
 
 ```bash
 cabal update
