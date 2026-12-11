@@ -7,7 +7,7 @@ import { BalanceChart } from './Charts'
 import { Heading, Loading, Notice, TransactionsTable } from './ui'
 
 export function Overview({ revision, showPayment, newPayment }: {
-  revision: number; showPayment: (tx: Transaction) => void; newPayment: () => void
+  revision: number; showPayment: (tx: Transaction) => void; newPayment?: () => void
 }) {
   const { data, error } = useRemote<OverviewData>('/overview', revision)
   const integrity = useRemote<Integrity>('/integrity', revision)
@@ -21,7 +21,7 @@ export function Overview({ revision, showPayment, newPayment }: {
   return <>
     <Heading title="Overview" description="Balances, payments, and ledger integrity."
       action={<><a className="button secondary" href="#lab">Open simulation lab <ArrowUpRight size={16} /></a>
-        <button className="button primary" onClick={newPayment}><Plus size={17} /> New payment</button></>} />
+        {newPayment && <button className="button primary" onClick={newPayment}><Plus size={17} /> New payment</button>}</>} />
     <Notice error={error} />
     <div className="overview-grid">
       <section className="panel balance-panel">

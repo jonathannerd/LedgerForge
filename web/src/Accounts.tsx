@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
-import { post, type Account } from './api'
+import { browserDemo, post, type Account } from './api'
 import { errorText } from './format'
 import { useRemote } from './state'
 import { AccountRows, Dialog, Heading, Loading, Notice } from './ui'
@@ -26,7 +26,7 @@ export function Accounts({ revision, refresh }: { revision: number; refresh: () 
 
   return <>
     <Heading title="Accounts" description="Manage the wallets in your synthetic ledger."
-      action={<button className="button primary" onClick={() => { setOpen(true); setName(''); setIssue('') }}><Plus size={17} /> Open account</button>} />
+      action={!browserDemo && <button className="button primary" onClick={() => { setOpen(true); setName(''); setIssue('') }}><Plus size={17} /> Open account</button>} />
     <Notice error={error} />
     {data ? <>
       <section className="panel"><div className="panel-head table-head"><div><h2>Customer wallets</h2><p>Current balances in USD.</p></div></div>

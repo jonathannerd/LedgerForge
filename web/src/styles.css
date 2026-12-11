@@ -385,3 +385,74 @@ progress::-moz-progress-bar { background: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+.demo-tour {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  background: var(--integrity-bg);
+  color: var(--integrity-text);
+  border-radius: 13px;
+  padding: 21px 23px;
+}
+.demo-tour h2 { font-size: 23px; letter-spacing: -.045em; margin-bottom: 6px; }
+.demo-tour p { font-size: 13px; color: var(--integrity-muted); max-width: 55ch; }
+.demo-tour nav { display: grid; gap: 4px; }
+.demo-tour a { display: block; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: 610; }
+.demo-tour a:hover { background: var(--integrity-line); }
+.demo-tour a:focus-visible { outline-color: #decfff; }
+.assurance-banner { padding: 19px 21px; display: flex; align-items: center; gap: 14px; }
+.assurance-banner div { min-width: 0; flex: 1; }
+.assurance-banner p { overflow-wrap: anywhere; margin-top: 4px; color: var(--muted); font-size: 11px; }
+.assurance-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.assurance-checks > div { display: flex; align-items: center; gap: 10px; padding: 14px; border-bottom: 1px solid var(--line); }
+.assurance-checks > div > span { margin-left: auto; font-size: 11px; color: var(--muted); }
+.assurance-checks p { font-size: 12px; color: var(--muted); }
+.check-good { color: var(--green); }
+.check-bad { color: var(--danger-text); }
+.tamper-options, .play-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.tamper-options { padding: 0 21px 18px; }
+.tamper-options label, .showcase-controls label { display: grid; gap: 5px; font-size: 12px; font-weight: 620; }
+.tamper-result { margin: 0 21px 18px; padding: 13px; border-radius: 8px; font-size: 13px; }
+.tamper-result.accepted { background: var(--green-bg); color: var(--green); }
+.tamper-result.detected { background: var(--danger-bg); color: var(--danger-text); }
+.tamper-result p { margin-top: 4px; }
+.showcase-controls { display: grid; gap: 13px; padding: 19px 21px; }
+.showcase-controls label { width: min(100%, 370px); }
+.showcase-controls .play-controls label { width: auto; }
+.showcase-controls p { color: var(--muted); font-size: 13px; }
+.run-lanes { display: grid; gap: 8px; padding: 8px 21px; }
+.run-lanes > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.run-lanes strong { font-size: 12px; min-width: 80px; }
+.run-lanes ol { margin: 0; padding: 0; display: flex; gap: 3px; flex-wrap: wrap; }
+.run-lanes li { list-style: none; width: 14px; height: 13px; border-radius: 3px; background: var(--green); }
+.run-lanes li.duplicate { background: var(--accent); }
+.run-lanes li.rejected { background: var(--danger-text); }
+.lane-legend { padding: 8px 21px 15px; display: flex; gap: 10px; font-size: 11px; color: var(--muted); }
+.lane-legend span::before { content: '●'; margin-right: 4px; color: var(--green); }
+.lane-legend span:nth-child(2)::before { color: var(--accent); }
+.lane-legend span:nth-child(3)::before { color: var(--danger-text); }
+.wallet-trace svg { display: block; width: 100%; height: auto; max-height: 156px; padding: 0 15px 10px; }
+.export-run { align-self: flex-start; }
+.flow-pulse { animation: payment-pulse .78s linear forwards; pointer-events: none; }
+@keyframes payment-pulse { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+.flow-investigation { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.flow-investigation > button { justify-self: start; }
+.flow-investigation > p { font-size: 12px; }
+.flow-context { display: flex; flex-wrap: wrap; gap: 9px; font-size: 11px; }
+.flow-context span { background: var(--soft); border-radius: 6px; padding: 8px; }
+.flow-context strong { display: block; font-size: 14px; }
+.trace-path { margin: 8px 0; padding-left: 23px; font-size: 12px; }
+.trace-path li { padding: 4px 0; }
+.trace-path small { display: block; }
+.evaluation { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 720px) {
+  .demo-tour, .assurance-checks { grid-template-columns: 1fr; }
+  .assurance-banner { flex-wrap: wrap; }
+  .evaluation { grid-template-columns: 1fr 1fr; }
+  .evaluation > div { border-bottom: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-pulse { display: none; }
+}

@@ -1,3 +1,5 @@
+import { demoRequest } from './demo'
+
 export interface Account {
   account: string
   balanceMinor: string
@@ -107,7 +109,7 @@ export interface Workload {
   rate: number
   duplicateEvery: number
   overdraftEvery: number
-  patternType: 'Routine' | 'Cycles' | 'Outliers' | 'Mixed'
+  patternType: 'Routine' | 'Cycles' | 'Outliers' | 'Mixed' | 'Contention'
   seed: number
 }
 
@@ -118,6 +120,7 @@ export interface Metrics {
   falseNegative: number
   precision: number | null
   recall: number | null
+  f1: number | null
   falsePositiveRate: number | null
 }
 
@@ -136,6 +139,7 @@ export interface Run {
   p95Ms: number | null
   verification: string | null
   metrics: Metrics
+  recentAttempts: Attempt[]
 }
 
 export interface Lab {
@@ -143,11 +147,15 @@ export interface Lab {
   previous: Run[]
   live: Transaction[]
   flow: Graph | null
+  balanceTrace: BalanceMark[]
   lastSequence: number
   evaluation: Metrics
 }
 
+export const browserDemo = import.meta.env.VITE_LEDGERFORGE_DEMO === '1'
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (browserDemo) return demoRequest<T>(path, init)
   const res = await fetch(`/api${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } })
   if (!res.ok) {
     const text = await res.text()
@@ -168,4 +176,56 @@ export function query(params: Record<string, string | number | null | undefined>
     if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
   }
   return search.size ? `?${search}` : ''
+}
+
+export interface Assurance {
+  sequenceChecked: number
+  digestChecked: string
+  checks: { checkName: string; passed: boolean; evidence: string }[]
+}
+
+export interface TamperResult {
+  alteration: string
+  chainAccepted: boolean
+  explanation: string
+  originalRows: number
+  alteredRows: number
+}
+
+export interface FlowStep {
+  flowPayment: string
+  flowFrom: string
+  flowTo: string
+  flowAmount: string
+  flowAt: string
+  flowRisk: number
+}
+
+export interface Investigation {
+  incomingPaths: FlowStep[][]
+  outgoingPaths: FlowStep[][]
+  relatedCluster: string[]
+  counterpartyCount: number
+  concentration: number | null
+  observedTransfers: number
+}
+
+export interface EvaluationSuite {
+  developmentSeeds: number[]
+  evaluationSeeds: number[]
+  testedPayments: number
+  thresholdResults: { cutoff: number; aggregate: Metrics }[]
+}
+
+export interface Attempt {
+  worker: number
+  attemptId: string
+  attemptFrom: string
+  attemptTo: string
+  attemptOutcome: 'posted' | 'rejected' | 'duplicate'
+}
+
+export interface BalanceMark {
+  traceSequence: number
+  traceBalanceMinor: string
 }

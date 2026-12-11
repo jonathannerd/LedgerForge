@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarClock, Plus, RotateCcw, Search } from 'l
 import { post, query, type Account, type NewPayment, type Page, type Schedule, type Transaction } from './api'
 import { errorText, identifier, label, money, timestamp } from './format'
 import { useRemote } from './state'
+import { FlowInvestigation } from './Investigation'
 import { Badge, Dialog, Empty, Heading, Loading, Notice, Route, TransactionsTable } from './ui'
 
 export function PaymentForm({ revision, close, saved }: {
@@ -49,8 +50,8 @@ export function PaymentForm({ revision, close, saved }: {
   </Dialog>
 }
 
-export function PaymentDetails({ tx, close, update, allowReverse }: {
-  tx: Transaction; close: () => void; update: (tx: Transaction) => void; allowReverse: boolean
+export function PaymentDetails({ tx, close, update, allowReverse, nativeTrace }: {
+  tx: Transaction; close: () => void; update: (tx: Transaction) => void; allowReverse: boolean; nativeTrace: boolean
 }) {
   const [reverse, setReverse] = useState(false)
   const [key, setKey] = useState(() => identifier('reversal'))
@@ -82,6 +83,7 @@ export function PaymentDetails({ tx, close, update, allowReverse }: {
           <div><strong>{f.label}</strong><p>{f.detail}</p></div><span>+{f.weight}</span>
         </div>) : <p className="muted">No risk signals were recorded.</p>}
       </section>
+      {nativeTrace && tx.fromAccount !== 'treasury' && tx.toAccount !== 'treasury' && <FlowInvestigation transaction={tx} />}
       <Notice error={error} />
       {allowReverse && !tx.reversedBy && !tx.reverses && (reverse ?
         <form className="form inline-form" onSubmit={submit}>

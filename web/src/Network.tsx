@@ -1,12 +1,12 @@
 import { useId, useState } from 'react'
-import type { Edge, Graph } from './api'
+import type { Attempt, Edge, Graph } from './api'
 import { integer, label, money } from './format'
 import { useRemote } from './state'
 import { AccountIcon, Badge, Empty, Heading, Loading, Notice, Route } from './ui'
 
 const dimensions = { w: 770, h: 440 }
 
-export function NetworkGraph({ graph }: { graph: Graph }) {
+export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }) {
   const marker = useId()
   const [active, setActive] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
@@ -22,7 +22,7 @@ export function NetworkGraph({ graph }: { graph: Graph }) {
   }
   for (const node of graph.nodes) if (prominent.size < Math.min(8, graph.nodes.length)) prominent.add(node.account)
   const nodes = graph.nodes.filter(node => prominent.has(node.account))
-  const max = Math.max(1, ...visible.map(e => Number(e.volumeMinor)))
+  const max = visible.reduce((largest, edge) => Math.max(largest, Number(edge.volumeMinor)), 1)
   const layout = new Map(nodes.map((node, i) => {
     const angle = 2 * Math.PI * i / nodes.length - Math.PI / 2
     return [node.account, { x: dimensions.w / 2 + Math.min(263, 105 + nodes.length * 15) * Math.cos(angle),
@@ -67,6 +67,10 @@ export function NetworkGraph({ graph }: { graph: Graph }) {
             <path d={d} className={`graph-edge ${risk ? 'risk' : ''} ${highlighted ? 'selected' : ''}`}
               strokeWidth={1 + Math.sqrt(Number(edge.volumeMinor) / max) * 3.4}
               markerEnd={`url(#${marker}-${risk ? 'risk' : 'base'})`} />
+            {pulse && pulse.attemptOutcome === 'posted' && pulse.attemptFrom === edge.source && pulse.attemptTo === edge.target &&
+              <circle key={pulse.attemptId} r="4.5" fill="var(--accent)" className="flow-pulse">
+                <animateMotion path={d} dur=".78s" fill="remove" />
+              </circle>}
             <path d={d} className="edge-hit" onClick={() => setSelected(highlighted ? null : key(edge))}>
               <title>{label(edge.source)} to {label(edge.target)} · {money(edge.volumeMinor)}</title>
             </path>

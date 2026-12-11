@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { request } from './api'
+import { browserDemo, request } from './api'
 import { errorText } from './format'
 
 export function useRemote<T>(path: string | null, revision = 0) {
@@ -22,6 +22,7 @@ export function useStream() {
   const [connection, setConnection] = useState<'connecting' | 'live' | 'offline'>('connecting')
   const [sequence, setSequence] = useState(0)
   useEffect(() => {
+    if (browserDemo) return
     const stream = new EventSource('/api/stream')
     stream.onopen = () => setConnection('live')
     stream.onerror = () => setConnection('offline')

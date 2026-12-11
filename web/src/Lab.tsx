@@ -6,6 +6,9 @@ import { useRemote } from './state'
 import { Evaluation } from './Fraud'
 import { NetworkGraph } from './Network'
 import { ReplayPanel } from './Journal'
+import { RunLanes, WalletTrace } from './RunEvidence'
+import { saveJSON, TamperPanel } from './Assurance'
+import { scenarioNames } from './DemoLab'
 import { Badge, Empty, Heading, Notice, TransactionsTable } from './ui'
 
 const defaults: Workload = {
@@ -24,6 +27,14 @@ const fields: { key: Exclude<keyof Workload, 'patternType'>; title: string; min:
 ]
 
 export function Lab({ select }: { select: (tx: Transaction) => void }) {
+  const presets: Record<string, Partial<Workload>> = {
+    routine: { patternType: 'Routine', duplicateEvery: 0, overdraftEvery: 0 },
+    contention: { patternType: 'Contention', payments: 48, workers: 8, rate: 0, duplicateEvery: 0, overdraftEvery: 0 },
+    retries: { patternType: 'Routine', duplicateEvery: 3, overdraftEvery: 0 },
+    overdrafts: { patternType: 'Routine', duplicateEvery: 0, overdraftEvery: 4 },
+    cycles: { patternType: 'Cycles', duplicateEvery: 0, overdraftEvery: 0 },
+  }
+  const [preset, setPreset] = useState('')
   const [config, setConfig] = useState<Workload>(defaults)
   const [attempt, setAttempt] = useState(0)
   const [error, setError] = useState('')
@@ -62,11 +73,18 @@ export function Lab({ select }: { select: (tx: Transaction) => void }) {
       <section className="panel workload-panel">
         <div className="panel-head table-head"><div><h2>Configure workload</h2><p>Each run starts with an isolated, funded ledger.</p></div><FlaskConical className="accent" size={22} /></div>
         <form className="form" onSubmit={start}>
+          <label>Curated scenario<select value={preset} onChange={e => {
+            const chosen = e.target.value; setPreset(chosen)
+            if (presets[chosen]) setConfig({ ...defaults, ...presets[chosen] })
+          }}><option value="">Custom workload</option>{Object.entries(scenarioNames).map(([id, scenario]) =>
+            <option key={id} value={id}>{scenario.title}</option>)}</select></label>
+          {preset && <p className="muted">{scenarioNames[preset]?.description}</p>}
+
           <div className="form-columns">{fields.map(field => <label key={field.key}>{field.title}<input required type="number"
             min={field.min} max={field.max} value={Number.isNaN(config[field.key]) ? '' : config[field.key]}
             onChange={e => setConfig(previous => ({ ...previous, [field.key]: e.target.valueAsNumber }))} /></label>)}
             <label>Traffic pattern<select value={config.patternType} onChange={e => setConfig(c => ({ ...c, patternType: e.target.value as Workload['patternType'] }))}>
-              <option value="Mixed">Cycles and outliers</option><option value="Cycles">Circular transfers</option><option value="Outliers">Amount outliers</option><option value="Routine">Routine traffic</option>
+              <option value="Contention">Shared-wallet contention</option><option value="Mixed">Cycles and outliers</option><option value="Cycles">Circular transfers</option><option value="Outliers">Amount outliers</option><option value="Routine">Routine traffic</option>
             </select></label></div>
           <p className="muted form-hint">Use 0 for unlimited rate or to disable a retry or overdraft injection.</p>
           <button className="button primary" disabled={busy || running}><CirclePlay size={18} />{busy ? 'Starting…' : running ? 'Simulation running' : 'Run simulation'}</button>
@@ -93,7 +111,11 @@ export function Lab({ select }: { select: (tx: Transaction) => void }) {
         </> : <div className="run-empty"><span className="metric-icon purple"><Gauge size={24} /></span><Empty text="Start a workload to see its results here." /></div>}
       </section>
     </div>
+    {preset === 'tamper' && <TamperPanel />}
     {run && data && <>
+      <button className="button secondary export-run" onClick={() => saveJSON(`ledgerforge-run-${run.runId}.json`, data)}>Export run results</button>
+      <RunLanes attempts={run.recentAttempts} />
+      <WalletTrace points={data.balanceTrace} />
       <div className="lab-grid">
         <Evaluation stats={run.metrics} />
         <section className="panel"><div className="panel-head table-head"><div><h2>Workload comparison</h2><p>Current and recent runs from this server session.</p></div><GitFork size={19} className="accent" /></div>
@@ -105,7 +127,7 @@ export function Lab({ select }: { select: (tx: Transaction) => void }) {
       <section className="panel"><div className="panel-head table-head"><div><h2>Live lab payments</h2><p>Latest posts from the isolated run.</p></div></div>
         <TransactionsTable rows={data.live.filter(tx => !tx.paymentId.startsWith('lab-fund-'))} onSelect={select} />
       </section>
-      {data.flow && <NetworkGraph key={run.runId} graph={data.flow} />}
+      {data.flow && <NetworkGraph key={run.runId} graph={data.flow} pulse={run.recentAttempts.find(attempt => attempt.attemptOutcome === 'posted')} />}
       <section className="panel range-panel"><label>Simulation replay
         <input type="range" min={0} max={data.lastSequence} value={sequence ?? data.lastSequence} onChange={e => setSequence(e.target.valueAsNumber)} />
       </label><div><span>Genesis</span><span>#{integer(data.lastSequence)} latest</span></div></section>
