@@ -2,6 +2,9 @@ module Main (main) where
 
 import Control.Monad (foldM, unless, forM_)
 import Data.List (isInfixOf)
+import Certificates (verifySignatures)
+import Model (verifyModel)
+import Engine (verifyEngine)
 import Ledger.Core
 import Ledger.Demo (demoLedger)
 import Ledger.Report (renderReport)
@@ -50,3 +53,6 @@ main = do
       Left _ -> unless (k == 0 || k > n) (die "Unexpected rejection in grid")
       Right (next,_) -> unless (k > 0 && k <= n && audit next == Right () && totalBalance next == totalBalance initialLedger) (die "Invariant failure in grid")
   putStrLn "PASS exhaustive 1,116-case transfer grid"
+  verifyEngine
+  verifySignatures
+  verifyModel

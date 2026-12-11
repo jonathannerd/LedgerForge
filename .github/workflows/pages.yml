@@ -1,0 +1,82 @@
+name: Public demonstration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ledgerforge-pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Static challenges and Haskell parity
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: haskell-actions/setup@v2
+        id: haskell
+        with:
+          ghc-version: '9.12.4'
+          cabal-version: '3.18.2.0'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.haskell.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc-9.12.4-fixture-cabal318-${{ hashFiles('cabal.project', 'ledgerforge.cabal') }}
+          restore-keys: ${{ runner.os }}-ghc-9.12.4-fixture-
+      - run: sudo apt-get update && sudo apt-get install -y libpq-dev pkg-config
+      - run: |
+          cabal update
+          mkdir -p web/public
+          cabal run -j4 ledgerforge-fixture -- web/public/fixture.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - working-directory: web
+        env:
+          VITE_LEDGERFORGE_DEMO: '1'
+        run: npm ci && npm run test:reference && npm run build
+      - working-directory: web
+        run: npx playwright install --with-deps chromium
+      - working-directory: web
+        env:
+          LEDGERFORGE_E2E_DEMO: '1'
+          LEDGERFORGE_E2E_URL: http://127.0.0.1:4173/LedgerForge/
+        run: |
+          mkdir -p "$RUNNER_TEMP/pages-preview"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/pages-preview/LedgerForge"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/pages-preview" &
+          for _ in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:4173/LedgerForge/ >/dev/null; then break; fi
+            sleep 0.25
+          done
+          npm run test:e2e
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+  publish:
+    name: Deploy GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: publish

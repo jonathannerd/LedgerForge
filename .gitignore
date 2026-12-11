@@ -3,3 +3,12 @@ dist-newstyle/
 *.hi
 *.o
 ledger-report.html
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/
+.env
+ledgerforge-private*
+web/public/fixture.json
+web/public/scenario-*.json
+web/public/challenge-*.json

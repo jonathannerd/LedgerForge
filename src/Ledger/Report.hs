@@ -32,7 +32,7 @@ renderReport l = unlines
   , "<section class='panel'><h2>Integrity check</h2><p>" ++ auditText ++ "</p></section>"
   , "<footer>Local report generated entirely by Haskell. No real payments or personal data.</footer></main></body></html>" ]
   where
-    receipts = [r | TransferPosted r <- history l]
+    receipts = [r | e <- history l, Just r <- [eventReceipt e]]
     high = length (filter ((== "HIGH") . riskLevel . flags) receipts)
     customerAccounts = filter ((/= treasury) . fst) (accounts l)
     largest = maximum (1 : map (minorUnits . snd) customerAccounts)
