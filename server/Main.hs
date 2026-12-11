@@ -14,9 +14,10 @@ import Data.Maybe (fromMaybe)
 import Data.String (fromString)
 import Data.Time (getCurrentTime)
 import Database.PostgreSQL.Simple (SqlError)
+import Ledger.Certificate (loadSigningKey)
 import Ledger.Core
 import Ledger.Demo (workspaceDemo)
-import Ledger.Simulation (newLab, workloadEvaluation)
+import Ledger.Simulation (newLab, workloadEvaluation, evaluateSuite)
 import Ledger.Store
 import Network.Wai.Handler.Warp (defaultSettings, runSettings, setHost, setPort)
 import System.Environment (getEnv, lookupEnv)
@@ -35,9 +36,11 @@ main = do
   lab <- newLab
   now <- getCurrentTime
   reference <- either (die . show) pure (workloadEvaluation now)
+  advanced <- either (die . show) pure (evaluateSuite now)
+  signing <- lookupEnv "LEDGERFORGE_SIGNING_KEY_FILE" >>= traverse (\path -> loadSigningKey path >>= either die pure)
   logEvent "listening" (host ++ ":" ++ show port)
   withAsync (scheduler store) $ \_ ->
-    runSettings (setPort port (setHost (fromString host) defaultSettings)) (application store lab reference)
+    runSettings (setPort port (setHost (fromString host) defaultSettings)) (application store lab reference advanced signing)
 
 scheduler :: Store -> IO ()
 scheduler store = forever $ do

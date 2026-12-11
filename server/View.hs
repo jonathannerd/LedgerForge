@@ -3,7 +3,7 @@
 module View
   ( AccountView(..), accountsView, TxView(..), transactionView, transactionsView
   , JournalView(..), journalView, Overview(..), buildOverview, Graph(..), buildGraph
-  , ScheduleView(..), scheduleViews, errorMessage
+  , ScheduleView(..), scheduleViews, errorMessage, BalanceMark, walletTrace
   ) where
 
 import Data.Aeson (ToJSON)
@@ -170,3 +170,19 @@ errorMessage ScheduleNotInFuture = "Scheduled time must be in the future."
 errorMessage (ScheduleNotDue _) = "Scheduled payment is not due yet."
 errorMessage (UnknownSchedule _) = "Schedule was not found."
 errorMessage ClockMovedBack = "The clock precedes the committed journal."
+
+data BalanceMark = BalanceMark { traceSequence :: !Int, traceBalanceMinor :: !Money }
+  deriving (Generic)
+instance ToJSON BalanceMark
+
+walletTrace :: AccountId -> Snapshot -> [BalanceMark]
+walletTrace wallet snapshot = BalanceMark 0 (cents start) : reverse points
+  where
+    start = if wallet == treasury then minorUnits (totalBalance initialLedger) else 0
+    spacing = max 1 ((snapshotCount snapshot + 59) `div` 60)
+    (_, points) = F.foldl' accumulate (start, []) (entriesAfter 0 snapshot)
+    accumulate (previous, marks) e =
+      let n = sequenceNumber e
+          balance = previous + sum [postingDelta p | p <- eventPostings (entryEvent e), postingAccount p == Wallet wallet]
+      in balance `seq` (balance, if n `mod` spacing == 0 || n == snapshotCount snapshot
+          then BalanceMark n (cents balance) : marks else marks)

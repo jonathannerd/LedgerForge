@@ -17,7 +17,9 @@ import Data.Maybe (fromMaybe)
 import Data.Time (UTCTime, getCurrentTime)
 import Database.PostgreSQL.Simple (SqlError, sqlState)
 import GHC.Generics (Generic)
+import Ledger.Certificate (Certificate, SigningKey, signSnapshot)
 import Ledger.Core
+import Ledger.Evidence
 import Ledger.Journal
 import Ledger.Simulation
 import Ledger.Store
@@ -65,7 +67,7 @@ instance ToJSON StartRun
 
 data LabView = LabView
   { current :: !(Maybe RunView), previous :: ![RunView], live :: ![TxView]
-  , flow :: !(Maybe Graph), lastSequence :: !Int, evaluation :: !Metrics } deriving (Generic)
+  , flow :: !(Maybe Graph), lastSequence :: !Int, evaluation :: !Metrics, balanceTrace :: ![BalanceMark] } deriving (Generic)
 instance ToJSON LabView
 
 type API = "api" :>
@@ -83,6 +85,11 @@ type API = "api" :>
     :<|> "schedules" :> ReqBody '[JSON] NewSchedule :> Post '[JSON] ScheduleView
     :<|> "graph" :> Get '[JSON] Graph
     :<|> "integrity" :> Get '[JSON] Integrity
+    :<|> "assurance" :> Get '[JSON] Assurance
+    :<|> "assurance" :> "certificate" :> Get '[JSON] Certificate
+    :<|> "assurance" :> "tamper" :> Capture "operation" String :> Get '[JSON] TamperResult
+    :<|> "evaluation" :> Get '[JSON] Evaluation
+    :<|> "investigations" :> Capture "id" String :> Get '[JSON] Investigation
     :<|> "journal" :> QueryParam "before" Int :> QueryParam "limit" Int :> Get '[JSON] (Page JournalView)
     :<|> "journal" :> Capture "sequence" Int :> "replay" :> Get '[JSON] ReplayView
     :<|> "lab" :> Get '[JSON] LabView
@@ -92,9 +99,9 @@ type API = "api" :>
     :<|> "stream" :> Raw
   )
 
-application :: Store -> Lab -> Metrics -> Application
-application store lab reference = logRequests $ requestSizeLimitMiddleware limits $
-  serve (Proxy :: Proxy API) (handlers store lab reference)
+application :: Store -> Lab -> Metrics -> Evaluation -> Maybe SigningKey -> Application
+application store lab reference evaluationSuite signingKey = logRequests $ requestSizeLimitMiddleware limits $
+  serve (Proxy :: Proxy API) (handlers store lab reference evaluationSuite signingKey)
   where
     limits = setMaxLengthForRequest (const (pure (Just 8192))) $
       setOnLengthExceeded (\_ _ _ respond ->
@@ -102,8 +109,8 @@ application store lab reference = logRequests $ requestSizeLimitMiddleware limit
           (encode (object ["error" .= ("Request body exceeds 8 KiB." :: String)]))))
         defaultRequestSizeLimitSettings
 
-handlers :: Store -> Lab -> Metrics -> Server API
-handlers store lab reference =
+handlers :: Store -> Lab -> Metrics -> Evaluation -> Maybe SigningKey -> Server API
+handlers store lab reference evaluationSuite signingKey =
   pure (Health "running" "unchecked")
   :<|> (readStore >> pure (Health "running" "ready"))
   :<|> (buildOverview <$> liftIO getCurrentTime <*> readStore)
@@ -117,6 +124,11 @@ handlers store lab reference =
   :<|> createSchedule
   :<|> (buildGraph <$> readStore)
   :<|> checkStorage
+  :<|> fullAssurance
+  :<|> exportCertificate
+  :<|> tamperCopy
+  :<|> pure evaluationSuite
+  :<|> investigation
   :<|> listJournal
   :<|> (\n -> readStore >>= replayView n)
   :<|> viewLab
@@ -173,13 +185,33 @@ handlers store lab reference =
       pure $ case checked of
         Left (StoreException problem) -> Integrity False 0 problem
         Right s -> integrityResult s (Right ())
+    fullAssurance = do
+      checked <- databaseIO (try (verifyStorage store))
+      case checked of
+        Right s -> pure (assurance s (Just (Right ())))
+        Left (StoreException problem) ->
+          pure (Assurance 0 "" [Check "PostgreSQL integrity" False problem])
+    exportCertificate :: S.Handler Certificate
+    exportCertificate = case signingKey of
+      Nothing -> throwError (jsonError err503 "Set LEDGERFORGE_SIGNING_KEY_FILE to enable signed exports.")
+      Just key -> signSnapshot key <$> databaseIO (verifyStorage store)
+    tamperCopy :: String -> S.Handler TamperResult
+    tamperCopy operation = either (throwError . jsonError err400) pure (tamper operation sampleJournal)
+    investigation tid = do
+      snap <- readStore
+      maybe (throwError (jsonError err404 "No timed customer transfer to trace.")) pure (investigate (TxId tid) snap)
+    sampleJournal = either (const emptySnapshot) fst $
+      transition (\l -> (\next -> (next, ())) <$> seedSample l) emptySnapshot
+    seedSample l = do
+      opened <- openAccount (AccountId "verification-sample") l
+      fst <$> submitTransfer (Transfer (TxId "verification-funding") treasury (AccountId "verification-sample") (cents 10000)) opened
     viewLab = do
       run <- liftIO (currentRun lab)
       completed <- liftIO (completedRuns lab)
       pure $ case run of
-        Nothing -> LabView Nothing completed [] Nothing 0 reference
+        Nothing -> LabView Nothing completed [] Nothing 0 reference []
         Just (view,s) -> LabView (Just view) completed (take 12 (reverse (transactionsView s)))
-          (Just (buildGraph s)) (snapshotCount s) reference
+          (Just (buildGraph s)) (snapshotCount s) reference (walletTrace (AccountId "lab-0") s)
     runLab :: Workload -> S.Handler StartRun
 
     runLab config = do
@@ -199,7 +231,7 @@ textId :: TxId -> String
 textId (TxId tid) = tid
 
 parsePayment :: NewPayment -> S.Handler Transfer
-parsePayment input = case parseMoney (dollars input) of
+parsePayment input = case parseMoney (take 21 (dollars input)) of
   Just quantity | length (dollars input) <= 20 && quantity > cents 0 ->
     pure (Transfer (idempotencyKey input) (from input) (to input) quantity)
   _ -> throwError (jsonError err400 "Enter a positive decimal amount with at most two fractional digits.")

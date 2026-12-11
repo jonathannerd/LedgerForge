@@ -9,6 +9,8 @@ COPY server ./server
 COPY app ./app
 COPY test ./test
 COPY bench ./bench
+COPY demo ./demo
+
 COPY migrations ./migrations
 RUN cabal build ledgerforge-server -j2 \
     && cp "$(cabal list-bin ledgerforge-server)" /usr/local/bin/ledgerforge-server
