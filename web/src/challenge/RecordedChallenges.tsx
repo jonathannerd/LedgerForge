@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowRight, CircleCheck, CircleX, Fingerprint, Play, Pause } from 'lucide-react'
 import type { Assurance, Entry, Graph, Investigation, Transaction, Workload } from '../api'
 import { loadAsset, loadFixture, type Frame } from '../demo'
-import { label, money, timestamp, integer, errorText } from '../format'
+import { money, timestamp, integer, errorText } from '../format'
 import { FlowEvidence } from '../Investigation'
 import { NetworkGraph } from '../Network'
 import { WalletTrace } from '../RunEvidence'
@@ -54,9 +54,8 @@ export function FollowMoney() {
         <ExperimentHeading title="Case timeline">Select a payment to follow its route. The amounts, times, and scoring come from the Haskell fixture.</ExperimentHeading>
         <ol className="case-timeline">{payments.map((t, i) => <li key={t.paymentId}>
           <button type="button" aria-pressed={t.paymentId === selected}
-            aria-label={`Payment ${i + 1} from ${label(t.fromAccount)} to ${label(t.toAccount)} for ${money(t.amountMinor)}`}
             onClick={() => { setSelected(t.paymentId); setPrediction(''); setRevealed(false) }}>
-            <div><Route from={t.fromAccount} to={t.toAccount} /><small>{timestamp(t.occurredAt)}</small></div>
+            <div><span className="sr-only">Payment {i + 1} </span><Route from={t.fromAccount} to={t.toAccount} /><small>{timestamp(t.occurredAt)}</small></div>
             <strong>{money(t.amountMinor)}</strong>
           </button>
         </li>)}</ol>

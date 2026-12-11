@@ -9,7 +9,7 @@ export const challenges = [
     mode: 'Browser model · checked against Haskell', dashboard: 'lab', destination: 'Simulation lab',
     why: 'If two requests read the same $100 before either writes, each can think it has enough. The first successful commit leaves $20. Every following request must check that new balance.',
     technical: 'The browser steps through a possible serial order. In the Haskell simulator, STM retries a transaction if another worker changes the snapshot it read. PostgreSQL serializes durable writes on the checkpoint row. The bounded tests search for an order that explains the observed outcomes and respects requests that completed before others started.',
-    file: source + '/src/Ledger/Journal.hs#L114-L124',
+    file: source + '/src/Ledger/Journal.hs#L114-L121',
     code: `transact :: Runtime -> (Ledger -> Either e (Ledger, a)) -> STM (Either e a)
 transact (Runtime var) command = do
   current <- readTVar var

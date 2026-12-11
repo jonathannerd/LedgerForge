@@ -154,13 +154,31 @@ test('supports mobile keyboard navigation and automated accessibility checks in 
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Double spending', level: 1 })).toBeVisible()
   await expect(page.getByRole('main')).toBeFocused()
+  const routes = {
+    welcome: 'Think you can break the ledger?',
+    'challenge/double-spend': 'Double spending',
+    'challenge/duplicate': 'Duplicate payment',
+    'challenge/conservation': 'Conservation of money',
+    'challenge/follow': 'Follow the money',
+    'challenge/rewrite': 'Rewrite history',
+    'challenge/stress': 'Stress test the system',
+  }
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await page.getByRole('button', { name: 'Switch to dark mode' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
-    for (const route of ['welcome', 'challenge/double-spend', 'challenge/rewrite']) {
+    for (const [route, heading] of Object.entries(routes)) {
       await page.goto(`./#${route}`)
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
+      if (route.endsWith('follow')) await expect(page.getByRole('button', { name: /^Payment 4 / })).toBeVisible()
       if (route.endsWith('rewrite')) await expect(page.getByRole('button', { name: 'Verify journal copy' })).toBeVisible()
+      if (route.endsWith('stress')) await expect(page.getByRole('button', { name: 'Play recorded workload' })).toBeVisible()
+      if (route.startsWith('challenge/')) {
+        const summary = page.getByText('Technical details and Haskell code')
+        const code = challengeBody(page).locator('pre')
+        if (!await code.isVisible()) await summary.click()
+        await summary.press('Tab')
+        await expect(code).toBeFocused()
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
       const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect(result.violations.map(issue => [issue.id, issue.nodes.map(node => node.target)]), `${theme} ${route}`).toEqual([])

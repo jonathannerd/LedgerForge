@@ -165,6 +165,7 @@
 .experiment-explanation summary svg { vertical-align: middle; }
 .experiment-explanation details > p { margin-top: 8px; }
 .experiment-explanation pre { overflow: auto; background: var(--soft); padding: 10px; border-radius: 6px; font-size: 12px; }
+.experiment-explanation pre:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .experiment-bottom { justify-content: space-between; padding-block: 3px 8px; }
 .dashboard-help { display: flex; flex-wrap: wrap; align-items: center; gap: 11px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
 .dashboard-help > svg { color: var(--accent); }

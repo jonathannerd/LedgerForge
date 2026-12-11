@@ -101,7 +101,7 @@ function ChallengeScreen({ challenge, index }: { challenge: Challenge; index: nu
       <div><h2>What happens under the hood?</h2><p>{challenge.why}</p>
         <details><summary>Technical details and Haskell code <ArrowDown size={15} /></summary>
           <p>{challenge.technical}</p>
-          <pre><code>{challenge.code}</code></pre>
+          <pre tabIndex={0}><code>{challenge.code}</code></pre>
           <a className="text-link" href={challenge.file}>Read the implementation <ArrowUpRight size={15} /></a>
         </details></div>
     </section>
