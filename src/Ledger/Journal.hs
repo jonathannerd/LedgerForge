@@ -44,7 +44,11 @@ entriesAfter :: Int -> Snapshot -> [Entry]
 entriesAfter n = F.toList . Q.drop n . entries
 
 entriesBefore :: Int -> Snapshot -> [Entry]
-entriesBefore n = reverse . F.toList . Q.take (n - 1) . entries
+entriesBefore n = newest . Q.take (max 1 n - 1) . entries
+  where
+    newest xs = case Q.viewr xs of
+      Q.EmptyR -> []
+      rest Q.:> entry -> entry : newest rest
 
 entryAt :: Int -> Snapshot -> Maybe Entry
 entryAt n = Q.lookup (n - 1) . entries

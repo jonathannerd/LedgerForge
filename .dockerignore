@@ -7,3 +7,5 @@ web/playwright-report
 web/test-results
 docs/images
 .env
+web/public/fixture.json
+web/public/scenario-*.json

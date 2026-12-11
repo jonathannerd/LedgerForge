@@ -56,7 +56,10 @@ publicKeyText (SigningKey key) = hex (convert (Ed.toPublic key))
 loadSigningKey :: FilePath -> IO (Either String SigningKey)
 loadSigningKey path = do
   value <- B.readFile path
-  pure (SigningKey <$> (unhex (C.unpack (fst (C.span isHexDigit value))) >>= fromCrypto . Ed.secretKey))
+  let candidate = C.unpack (C.strip value)
+  pure $ if length candidate == 64 && all isHexDigit candidate
+    then SigningKey <$> (unhex candidate >>= fromCrypto . Ed.secretKey)
+    else Left "The signing key must contain exactly 64 hexadecimal characters."
 
 newSigningKey :: IO SigningKey
 newSigningKey = SigningKey <$> Ed.generateSecretKey

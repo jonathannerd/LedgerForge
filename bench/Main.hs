@@ -29,7 +29,7 @@ runSTM parallelism = do
       work = workloadPayments config
       takeWorker i = [p | (n,p) <- zip [0 :: Int ..] work, n `mod` parallelism == i]
   runtime <- newRuntime setup
-  mapConcurrently_ (\worker -> forM_ (takeWorker worker) $ \(Planned _ t) -> do
+  mapConcurrently_ (\workerId -> forM_ (takeWorker workerId) $ \(Planned _ t) -> do
       result <- atomically (transact runtime (submitTransferAt at t))
       either (fail . show) (const (pure ())) result)
     [0 .. parallelism - 1]
@@ -42,11 +42,20 @@ main :: IO ()
 main = do
   let config = settings 1000
       fixture = runPure config
-  snapshotCount fixture `seq` defaultMain
+      sizes = [(n, runPure (settings n)) | n <- [250,1000,4000]]
+      withCount f s = snapshotCount s `seq` f s
+      replayLedger = replay . history . snapshotLedger
+      pageSize entries = sum (map sequenceNumber (take 30 entries))
+      legacyPage s = pageSize (reverse (entriesAfter 0 s))
+      suffixPage s = pageSize (entriesBefore (snapshotCount s + 1) s)
+      unit name count input = bench (show count) $ whnf name input
+  sum (map (snapshotCount . snd) sizes) `seq` snapshotCount fixture `seq` defaultMain
     [ bench "post-and-seal/1000" $ whnf (snapshotCount . runPure) config
-    , bench "verify-journal/1048" $ whnf verifyJournal fixture
+    , bgroup "replay" [unit (withCount replayLedger) n s | (n,s) <- sizes]
+    , bgroup "verify-journal" [unit (withCount verifyJournal) n s | (n,s) <- sizes]
+    , bgroup "journal-page-30/4048"
+        [bench "materialize-reverse" $ whnf legacyPage (snd (last sizes))
+        ,bench "lazy-suffix" $ whnf suffixPage (snd (last sizes))]
     , bgroup "stm-post-and-seal/1000"
-      [ bench "1-worker" $ whnfIO (runSTM 1)
-      , bench "4-workers" $ whnfIO (runSTM 4)
-      ]
+      [ bench (show n ++ "-worker") $ whnfIO (runSTM n) | n <- [1,4,8] ]
     ]

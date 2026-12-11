@@ -4,7 +4,7 @@
 
 module Ledger.Store
   ( Store, StoreException(..), openStore, openStoreInSchema, readSnapshot, verifyStorage
-  , commit, seedIfEmpty, awaitPublished
+  , commit, commitSnapshot, seedIfEmpty, awaitPublished
   ) where
 
 import Control.Concurrent.MVar
@@ -127,16 +127,20 @@ verifyProjections connection s = do
     minor = show . minorUnits
 
 commit :: Store -> (UTCTime -> Ledger -> Either LedgerError (Ledger, a)) -> IO (Either LedgerError a)
-commit store command = update store (\at current -> transition (command at) current)
+commit store command = fmap snd <$> commitSnapshot store command
+
+-- Reuse the exact committed snapshot when building a command response.
+commitSnapshot :: Store -> (UTCTime -> Ledger -> Either LedgerError (Ledger, a)) -> IO (Either LedgerError (Snapshot, a))
+commitSnapshot store command = update store (\at current -> transition (command at) current)
 
 -- The demo seed must not overwrite a real journal or be applied twice.
 seedIfEmpty :: Store -> (UTCTime -> Ledger -> Either LedgerError Ledger) -> IO (Either LedgerError ())
-seedIfEmpty store seed = update store $ \at current ->
+seedIfEmpty store seed = fmap snd <$> update store (\at current ->
   if snapshotCount current == 0
     then transition (\ledger -> (, ()) <$> seed at ledger) current
-    else Right (current, ())
+    else Right (current, ()))
 
-update :: Store -> (UTCTime -> Snapshot -> Either LedgerError (Snapshot, a)) -> IO (Either LedgerError a)
+update :: Store -> (UTCTime -> Snapshot -> Either LedgerError (Snapshot, a)) -> IO (Either LedgerError (Snapshot, a))
 update store decide = withDatabase store $ \connection runtime -> do
   cached <- atomically (readRuntime runtime)
   (committed, result) <- withTransaction connection $ do
@@ -155,7 +159,7 @@ update store decide = withDatabase store $ \connection runtime -> do
           (snapshotCount next, Binary (snapshotHash next))
         pure (next, Right receipt)
   atomically (publish runtime committed)
-  pure result
+  pure ((committed,) <$> result)
 
 persist :: Connection -> Entry -> IO ()
 persist connection e = do

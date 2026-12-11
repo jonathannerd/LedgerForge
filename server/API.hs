@@ -139,25 +139,27 @@ handlers store lab reference evaluationSuite signingKey =
   where
     readStore = databaseIO (readSnapshot store)
     runCommand command = databaseIO (commit store command) >>= either (throwError . financeError) pure
+    runWithSnapshot command = databaseIO (commitSnapshot store command) >>= either (throwError . financeError) pure
     createAccount input = do
       let a = name input
       _ <- runCommand (\at' l -> (\next -> (next, ())) <$> openAccountAt at' a l)
       pure (AccountView a (cents 0))
     createPayment input = do
       t <- parsePayment input
-      _ <- runCommand (\at' -> submitTransferAt at' t)
-      findPayment (transactionId t)
-    findPayment tid = do
-      s <- readStore
+      (s, _) <- runWithSnapshot (\at' -> submitTransferAt at' t)
+      paymentIn s (transactionId t)
+    findPayment tid = readStore >>= flip paymentIn tid
+    paymentIn :: Snapshot -> TxId -> S.Handler TxView
+    paymentIn s tid =
       maybe (throwError (jsonError err404 "Payment was not found.")) pure
-        (find ((== tid) . paymentId) (reverse (transactionsView s)))
+        (find ((== tid) . paymentId)
+          [t | e <- entriesBefore (snapshotCount s + 1) s, Just t <- [transactionView (snapshotLedger s) e]])
     reversePayment raw input = do
-      _ <- runCommand (\at' -> reverseTransfer at' (TxId raw) (reversalKey input))
-      findPayment (reversalKey input)
+      (s, _) <- runWithSnapshot (\at' -> reverseTransfer at' (TxId raw) (reversalKey input))
+      paymentIn s (reversalKey input)
     createSchedule request = do
       t <- parsePayment (payment request)
-      _ <- runCommand (\at' -> planPayment at' (Schedule t (executeAt request)))
-      s <- readStore
+      (s, _) <- runWithSnapshot (\at' -> planPayment at' (Schedule t (executeAt request)))
       maybe (throwError (jsonError err500 "Schedule projection is unavailable.")) pure
         (find ((== transactionId t) . transactionId . planned) (scheduleViews (snapshotLedger s)))
     listTransactions search wallet risk before limit = do

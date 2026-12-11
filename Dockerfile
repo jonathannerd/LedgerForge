@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev pkg-c
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 RUN cabal update
-COPY ledgerforge.cabal cabal.project ./
+COPY LICENSE ledgerforge.cabal cabal.project ./
 COPY src ./src
 COPY server ./server
 COPY app ./app
