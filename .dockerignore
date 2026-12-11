@@ -9,3 +9,4 @@ docs/images
 .env
 web/public/fixture.json
 web/public/scenario-*.json
+web/public/challenge-*.json

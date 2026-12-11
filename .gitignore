@@ -11,3 +11,4 @@ web/test-results/
 ledgerforge-private*
 web/public/fixture.json
 web/public/scenario-*.json
+web/public/challenge-*.json

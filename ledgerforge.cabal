@@ -1,6 +1,6 @@
 cabal-version: 2.4
 name: ledgerforge
-version: 0.1.0.0
+version: 1.0.0
 build-type: Simple
 license: MIT
 license-file: LICENSE
@@ -72,7 +72,7 @@ executable ledgerforge-verify
 executable ledgerforge-fixture
   hs-source-dirs: demo, server
   main-is: Generate.hs
-  other-modules: View
+  other-modules: ChallengeCases, View
   build-depends: base >=4.14 && <4.22, aeson, bytestring, containers, filepath, ledgerforge, time
   default-language: Haskell2010
   ghc-options: -Wall

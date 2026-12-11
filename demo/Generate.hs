@@ -2,6 +2,7 @@
 
 module Main (main) where
 
+import qualified ChallengeCases
 import Data.Aeson (Value, encodeFile, object, (.=))
 import Data.Maybe (isJust)
 import Data.Time (UTCTime)
@@ -28,7 +29,11 @@ main = do
   snapshot <- either (die . show) (pure . fst) $ transition (\l -> (\next -> (next, ())) <$> workspaceDemo stamp l) emptySnapshot
   reference <- either (die . show) pure (workloadEvaluation stamp)
   evaluation <- either (die . show) pure (evaluateSuite stamp)
-  mapM_ (emitScenario (takeDirectory output)) scenarios
+  let directory = takeDirectory output
+  mapM_ (emitScenario directory) scenarios
+  challenge <- either (die . show) pure (ChallengeCases.content stamp)
+  encodeFile (directory </> "challenge-cases.json") challenge
+  emitStress directory
   let transactions = transactionsView snapshot
   encodeFile output $ object
     [ "overview" .= buildOverview stamp snapshot, "graph" .= buildGraph snapshot
@@ -62,3 +67,22 @@ replayFrames snapshot =
     ,"replayIntegrity" .= object ["verified" .= ok, "checkedSequence" .= n, "message" .= note]]
   | n <- [0 .. snapshotCount snapshot], Right l <- [ledgerAt n snapshot]
   , let (ok, note) = either (\problem -> (False, problem)) (const (True, "Haskell replay and posting checks reconciled")) (verifyAccounting l)]
+
+-- Keep the long challenge small enough to fetch on demand. Each published frame
+-- is an actual prefix, with no interpolation of outcomes or timings.
+emitStress :: FilePath -> IO ()
+emitStress directory = do
+  let w = Workload 1200 12 4 400 12 19 Mixed 41
+  result <- either (die . show) pure (recordedRun stamp w)
+  case reverse result of
+    [] -> die "Stress fixture has no genesis frame"
+    final@(_, snapshot):_ -> do
+      either die pure (verifyJournal snapshot)
+      let selected = [frame | frame@(summary, _) <- result, attempts summary < attempts (fst final), attempts summary `mod` 50 == 0] ++ [final]
+      encodeFile (directory </> "challenge-stress.json") $ object
+        ["workload" .= w, "frames" .= map frameView selected]
+  where
+    frameView (summary, snapshot) = object
+      ["summary" .= summary, "live" .= take 12 (reverse (transactionsView snapshot))
+      ,"flow" .= buildGraph snapshot, "sequence" .= snapshotCount snapshot
+      ,"balanceTrace" .= walletTrace (AccountId "lab-0") snapshot]
