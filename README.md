@@ -1,22 +1,34 @@
 # LedgerForge
 
-**Watch a payment ledger accept, reject, replay, and verify its own work.**
+**Think you can break the ledger?**
 
-LedgerForge is a financial infrastructure research sandbox. Haskell models payment commands as pure transitions over an event journal. PostgreSQL commits the journal and the resulting balances together, while a React workspace exposes the receipts, fraud signals, and evidence behind each result.
+LedgerForge is an interactive financial infrastructure simulator. Race competing payments, retry a lost request, trace funds through a suspicious network, and try to rewrite a cryptographically linked journal. The experiments show how a Haskell payment engine keeps its balances correct when requests collide.
 
-[**Open the live demo**](https://jonathannerd.github.io/LedgerForge/) · [Watch the walkthrough](docs/images/walkthrough.webp) · [Haskell technical guide](docs/TECHNICAL-GUIDE.md) · [Performance results](docs/PERFORMANCE.md)
+[**Challenge the Ledger → Live Demo**](https://jonathannerd.github.io/LedgerForge/) · [Explore the Dashboard](https://jonathannerd.github.io/LedgerForge/#overview) · [Watch the walkthrough](docs/images/walkthrough.webp)
 
-[![LedgerForge CI](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml/badge.svg?branch=codex%2Ffinancial-intelligence&event=pull_request)](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml) [![Public demonstration](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml/badge.svg?branch=codex%2Ffinancial-intelligence)](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml) [![MIT license](https://img.shields.io/badge/license-MIT-6848cb)](LICENSE)
+[![LedgerForge CI](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml) [![Public demonstration](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml) [![MIT license](https://img.shields.io/badge/license-MIT-6848cb)](LICENSE)
 
-![Public LedgerForge dashboard showing a guided tour, wallet balances, and verified journal data](docs/images/public-overview.png)
+![Challenge the Ledger landing page with two competing $80 payments and one $100 wallet](docs/images/challenge-landing.png)
 
-## Three things to try
+<details>
+<summary>Watch the animated walkthrough</summary>
 
-1. **Run a contention workload.** Several commands compete for a shared wallet. Follow the accepted and rejected attempts, then replay the wallet before and after the winning payments.
-2. **Trace a suspicious payment.** Inspect its risk factors, follow nearby time-ordered routes, and compare its prior counterparty concentration with the surrounding graph.
-3. **Alter a journal copy.** Modify, duplicate, remove, or reorder a synthetic record and inspect the first failing chain check. A clean copy verifies against the same retained checkpoint.
+![Recording of the public app running a payment race, inspecting a fraud case, and verifying a restored journal](docs/images/walkthrough.webp)
 
-The public demo is a static browser workbench with deterministic Haskell-generated fixtures. It offers local playback, transaction search, graph exploration, replay, and a Web Crypto tampering experiment. Run rates in the demo control playback. Reconfigurable workers, measured latency, durable commands, live SSE, and signed exports are available in the local PostgreSQL workspace.
+</details>
+
+## Six challenges
+
+| Challenge | Experiment |
+| --- | --- |
+| [Double spending](https://jonathannerd.github.io/LedgerForge/#challenge/double-spend) | Race two $80 requests against $100. Change the balance, payment size, or request count and try a different commit order. |
+| [Duplicate payment](https://jonathannerd.github.io/LedgerForge/#challenge/duplicate) | Drop a payment response. Retry with the original key to recover the receipt, then try the same key with a different amount. |
+| [Conservation of money](https://jonathannerd.github.io/LedgerForge/#challenge/conservation) | Move funds among three wallets, inspect both posting legs, and see what happens when a transfer fails. |
+| [Follow the money](https://jonathannerd.github.io/LedgerForge/#challenge/follow) | Trace time-ordered payments through an account network and compare your judgment with the Haskell risk assessment. |
+| [Rewrite history](https://jonathannerd.github.io/LedgerForge/#challenge/rewrite) | Edit, delete, duplicate, or reorder a synthetic journal record. Recompute the SHA-256 links in the browser and restore the original. |
+| [Stress test the system](https://jonathannerd.github.io/LedgerForge/#challenge/stress) | Scrub a 1,200-payment Haskell workload and observe retries, rejections, wallet balances, and the final replay check. |
+
+The first three challenges execute a small browser model checked against **1,062 Haskell-generated command observations** across 45 sequences. The fraud and stress challenges replay deterministic Haskell results. Web Crypto verifies the journal experiment against its retained checkpoint. The PostgreSQL workspace adds concurrent workers, durable commands, live SSE, measured latency, and Ed25519 exports. [Deployment and trust model](docs/SECURITY.md)
 
 ## Run the full workspace
 
@@ -27,6 +39,8 @@ docker compose up --build
 Open [127.0.0.1:8080](http://127.0.0.1:8080). An empty workspace is seeded with fictional wallets and transactions. The database uses a named volume and stays on the private Compose network. Set `LEDGERFORGE_SEED=0` for a genesis-only workspace. Use the full app with synthetic funds and trusted local operators. [Security and deployment model](docs/SECURITY.md)
 
 ![LedgerForge simulation lab with live worker outcomes, a wallet balance chart, and verified run telemetry](docs/images/lab.png)
+
+The stack is **Haskell** and Servant for the engine and API, **React** and **TypeScript** for the UI, **PostgreSQL** for durable state, and **Docker Compose** for local deployment. [API](#api-and-testing) · [Performance](docs/PERFORMANCE.md) · [Security](docs/SECURITY.md) · [Haskell guide](docs/TECHNICAL-GUIDE.md)
 
 ### Native development and original CLI
 
@@ -59,7 +73,9 @@ flowchart LR
     Journal -->|"Replay"| Verify["Accounting checks"]
     Verify -->|"Optional Ed25519"| Cert["Portable certificate"]
     Engine --> Lab["STM workloads"]
-    Engine --> Fixtures["Public browser fixtures"]
+    Engine --> Fixtures["Haskell reference cases and recorded scenarios"]
+    Fixtures -->|"Generated evidence"| Demo["Static browser challenges"]
+    Demo -->|"Local transfers and Web Crypto"| Public["Public workbench"]
 ```
 
 A positive transfer of $x$ minor units produces $B_s'=B_s-x$ and $B_r'=B_r+x$. The sender must hold at least $x$, so the transfer leaves both wallets nonnegative and preserves their combined balance. Genesis posts equal issuance equity and treasury entries.
@@ -86,7 +102,7 @@ At cutoff 90, precision is undefined because nothing was flagged. Results charac
 
 ## Measured performance
 
-On an Apple M4, posting and sealing 1,000 in-process payments averaged **14.00 ms**. Full verification of 4,048 entries averaged **92.46 ms**. Reading the latest 30 entries from that same journal took **0.31 µs** with lazy suffix iteration, down from **13.34 µs** for materializing and reversing the journal.
+On an Apple M4, posting and sealing 1,000 in-process payments averaged **14.00 ms**. Full verification of 4,048 entries averaged **92.46 ms**. Reading the latest 30 entries from that same journal took **0.31 µs** with lazy suffix iteration, down from **13.34 µs** for materializing and reversing the journal. That is approximately **43× faster** for the measured in-memory lookup.
 
 In the loopback HTTP experiment, one-client p95 fell from **6.03 ms to 3.87 ms** across 300 payments after removing a second database read from payment responses. The eight-client sample showed worse tail latency, and all worker-count results are published. [Methodology, charts, scripts, and raw results](docs/PERFORMANCE.md)
 
@@ -127,4 +143,4 @@ npx playwright install chromium
 LEDGERFORGE_E2E_URL=http://127.0.0.1:8080 npm run test:e2e
 ```
 
-The database integration tests create and remove a scratch schema. The browser suite uses a running seeded sandbox. The public deployment separately tests the static build under a project subpath, with no backend connection. [MIT license](LICENSE)
+The database integration tests create and remove a scratch schema. The browser suite uses a running seeded sandbox. The Pages workflow builds Haskell fixtures, compares browser results against them, and runs eight browser tests under the repository subpath. The public site has no connection to the PostgreSQL service. [MIT license](LICENSE)

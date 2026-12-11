@@ -25,7 +25,9 @@ Use a separate key per journal. The command checks a supplied certificate at one
 
 ## Deployment boundary
 
-The GitHub Pages demo contains synthetic outputs from a fixed Haskell fixture generator. Its browser code performs read-only navigation, replay playback, and local SHA-256 comparisons. The deployed files contain no database connection, signing key, HTTP write client invocation, or access to an operator workspace. The Haskell WASM backend is available, but this project’s Cabal library currently also links native PostgreSQL code. A browser build would require a separate pure target and cross-platform validation of the cryptographic and time dependencies. The static workbench uses the same Haskell domain transitions during its build. [GHC WebAssembly guide](https://ghc.gitlab.haskell.org/ghc/doc/users_guide/wasm.html)
+The GitHub Pages site serves synthetic Haskell-generated fixtures. Three challenges compute ordinary transfers locally with integer cents and ephemeral state. The investigation and workload are recorded Haskell results. In the journal challenge, Web Crypto recomputes SHA-256 over the stored payload bytes and checks the generated checkpoint. The site makes no application API requests and carries no connection string, signing key, or operator data.
+
+The narrow WebAssembly candidate is the pure `Ledger.Core` target and its `Types` and `Fraud` dependencies. The existing Cabal library also links PostgreSQL. A reproducible browser build would need a separate target, a pinned `wasm32-wasi-ghc` toolchain and browser runtime integration. The release uses a small educational transfer model with fixtures that compare each receipt, error, posting pair, and balance against the Haskell implementation. [GHC WebAssembly guide](https://ghc.gitlab.haskell.org/ghc/doc/users_guide/wasm.html)
 
 The local workspace uses same-origin HTTP, loopback publishing, SQL parameters, a body limit, bounded command identities, and integer minor units. Docker Compose’s trust-authenticated database is internal to the project network. Authentication, authorization and operator identity management belong at the boundary of any multi-user deployment.
 
