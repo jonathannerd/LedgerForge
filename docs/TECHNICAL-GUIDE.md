@@ -94,3 +94,34 @@ The lab measures transaction latency around the STM submit call and throughput o
 - **What does replay guarantee?** Given the same accepted events and rule version, replay reconstructs the same ledger. The integrity endpoint uses that property to check the stored bytes and relational projections.
 - **Which properties are enforced by types?** The pair shares one positive quantity. Controlled transitions establish account existence, time ordering, spending limits, uniqueness, and replay consistency.
 - **Where are the trade-offs?** The single checkpoint favors simple ordering over durable write parallelism. Full replay costs grow with journal length, the fraud evaluation is synthetic, and the current threat model relies on a trusted checkpoint.
+
+## Checking an independent state machine
+
+[Test model](../test/Model.hs) represents a wallet as a map entry containing an integer. A reference payment calculates the two new balances directly. The model has its own command dispatcher, reservation and reversal identities, schedule status, and expected event count. It imports the public command and error types to compare outcomes, while its transition rules avoid the engine’s posting constructor, replay, and hashes.
+
+Generated test sequences compare each actual command outcome and resulting balances with the reference model. A deliberate prefix exercises an exact retry, conflicting ID, schedule that is due later, reversal, and recovery. Random commands add different lifecycle orderings and failures. At each explicit restart the test rebuilds the snapshot from stored event bytes. The final comparison checks pure replay and journal verification. The actual PostgreSQL restart path is exercised independently in the integration suite.
+
+The bounded concurrency checker records invocation and completion intervals for six competing commands. It searches for a serial ordering whose replies and final state agree with the reference model. An operation that returned before a second began is constrained to occur first. There are at most $6!$ candidate histories per sample. This is a bounded linearizability check of observed histories, with 60 cases in the release suite.
+
+```bash
+LEDGERFORGE_QC_SEED=245061 cabal test ledgerforge-tests --test-show-details=direct
+```
+
+A failing sequential run prints its campaign seed and the minimized command list. A failing concurrent run also prints the observed invocation/completion history because the same seed repeats the input generation and may produce a different schedule on another execution.
+
+Conservation and the pair’s exact arithmetic follow from the accounting model. The checker exercises implementation conformance and concurrency behavior on finite samples. No proof assistant forms part of the verification pipeline.
+
+## Signing and temporal evidence
+
+[Certificate](../src/Ledger/Certificate.hs) uses the existing SHA-256 journal and Ed25519 from Crypton. The signature authenticates a frame containing the journal sequence and computed head. The public key is supplied separately to the verification command. Only a successful match between the signed head and the fully replayed journal yields a verified certificate. The [trust model](SECURITY.md) covers fresh checkpoints, signer access, and the role of external anchoring.
+
+[Evidence](../src/Ledger/Evidence.hs) groups timed, non-treasury transfers in a ±24-hour window around a selected payment. The flow search follows time-ordered directed edges and bounds both depth and fan-out. Strongly connected components group wallets with mutually reachable routes. Recent outgoing volume defines weights $w_i$ by counterparty, and $\mathrm{HHI}=\sum_i(w_i/\sum_j w_j)^2$ reports concentration in the sender’s prior payments. The risk scorer’s amount-matched graph walk is a different operation and looks for short, similar-sized cycles at the time a command arrives.
+
+The held-out evaluation varies the seed and synthetic case mix across five generators. It compares confusion matrices across five fixed thresholds, includes benign lookalikes, and reports undefined precision as an empty value. The observed scores and thresholds can be inspected in the browser.
+
+### Design questions
+
+- **Why does a valid signature fail to prove that the file is current?** A file may contain an old but valid checkpoint. The verifier needs the expected latest sequence and digest from an independent source to detect rollback.
+- **What distinguishes serializability and linearizability here?** A linearizable history has a legal serial explanation that also respects observed real-time precedence. Mere serial equivalence does not impose that precedence.
+- **Why can eight HTTP clients increase tail latency in a system that uses STM?** STM powers the isolated simulation. HTTP writes pass through a per-store synchronization gate and a PostgreSQL checkpoint lock, and queueing contributes to observed response latency.
+- **What can a transaction path establish?** It identifies a time-ordered series of related transfers. A wallet can receive and spend fungible funds from multiple sources, so tracing does not assign individual cents to a source without a separate accounting convention.

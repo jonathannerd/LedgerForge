@@ -1,0 +1,60 @@
+{
+  "postgres": [
+    {
+      "commands": 200,
+      "commitsPerSecond": 314.86046958290433,
+      "p50CommitMs": 3.137,
+      "p95CommitMs": 3.5,
+      "p99CommitMs": 4.198,
+      "peakLiveBytes": 1539840,
+      "verifiedEvents": 208,
+      "verifyDatabaseMs": 6.244000000000001,
+      "workers": 1
+    },
+    {
+      "commands": 200,
+      "commitsPerSecond": 951.9321843511868,
+      "p50CommitMs": 4.0280000000000005,
+      "p95CommitMs": 4.845999999999999,
+      "p99CommitMs": 5.548,
+      "peakLiveBytes": 1989008,
+      "verifiedEvents": 208,
+      "verifyDatabaseMs": 5.6899999999999995,
+      "workers": 4
+    },
+    {
+      "commands": 600,
+      "commitsPerSecond": 321.3441612033696,
+      "p50CommitMs": 3.262,
+      "p95CommitMs": 3.589,
+      "p99CommitMs": 3.9630000000000005,
+      "peakLiveBytes": 3697080,
+      "verifiedEvents": 608,
+      "verifyDatabaseMs": 12.213,
+      "workers": 1
+    },
+    {
+      "commands": 600,
+      "commitsPerSecond": 934.9085503619655,
+      "p50CommitMs": 4.188,
+      "p95CommitMs": 5.163,
+      "p99CommitMs": 5.998,
+      "peakLiveBytes": 4289344,
+      "verifiedEvents": 608,
+      "verifyDatabaseMs": 12.729000000000001,
+      "workers": 4
+    },
+    {
+      "commands": 600,
+      "commitsPerSecond": 883.5405235861143,
+      "p50CommitMs": 8.989,
+      "p95CommitMs": 11.279000000000002,
+      "p99CommitMs": 13.194,
+      "peakLiveBytes": 11956568,
+      "verifiedEvents": 608,
+      "verifyDatabaseMs": 12.282,
+      "workers": 8
+    }
+  ],
+  "schema": "one fresh schema per workload"
+}

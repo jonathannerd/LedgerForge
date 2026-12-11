@@ -1,0 +1,59 @@
+{
+  "api": [
+    {
+      "workers": 1,
+      "commands": 100,
+      "requestsPerSecond": 174.89542346773024,
+      "p50Ms": 5.61833299999992,
+      "p95Ms": 5.968208000000002,
+      "p99Ms": 7.057709000000003,
+      "verifiedSequence": 101
+    },
+    {
+      "workers": 4,
+      "commands": 100,
+      "requestsPerSecond": 186.16983121682992,
+      "p50Ms": 21.241540999999977,
+      "p95Ms": 22.720957999999957,
+      "p99Ms": 23.989249999999963,
+      "verifiedSequence": 202
+    },
+    {
+      "workers": 8,
+      "commands": 100,
+      "requestsPerSecond": 186.9222788454666,
+      "p50Ms": 42.39304099999997,
+      "p95Ms": 44.389875000000025,
+      "p99Ms": 44.805707999999946,
+      "verifiedSequence": 303
+    },
+    {
+      "workers": 1,
+      "commands": 300,
+      "requestsPerSecond": 170.66232606078663,
+      "p50Ms": 5.574417000000054,
+      "p95Ms": 6.029541000000194,
+      "p99Ms": 14.770332999999969,
+      "verifiedSequence": 604
+    },
+    {
+      "workers": 4,
+      "commands": 300,
+      "requestsPerSecond": 188.26685892444823,
+      "p50Ms": 21.084541000000456,
+      "p95Ms": 22.852499999999942,
+      "p99Ms": 24.680750000000362,
+      "verifiedSequence": 905
+    },
+    {
+      "workers": 8,
+      "commands": 300,
+      "requestsPerSecond": 187.20237256393173,
+      "p50Ms": 42.55666700000038,
+      "p95Ms": 44.09908400000084,
+      "p99Ms": 45.92954199999966,
+      "verifiedSequence": 1206
+    }
+  ],
+  "scope": "loopback HTTP POST including receipt lookup"
+}

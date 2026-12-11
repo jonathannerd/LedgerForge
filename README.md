@@ -1,158 +1,130 @@
 # LedgerForge
 
-**A Haskell payment ledger, fraud investigation workspace, and financial simulation lab.**
+**Watch a payment ledger accept, reject, replay, and verify its own work.**
 
-LedgerForge is a research sandbox for studying what happens when payments race, clients retry commands, schedules outlive a process, and historical records need to be independently verified. Each accepted payment creates a balanced debit and credit pair. PostgreSQL commits the journal and its projections together, and the React workspace streams the resulting activity.
+LedgerForge is a financial infrastructure research sandbox. Haskell models payment commands as pure transitions over an event journal. PostgreSQL commits the journal and the resulting balances together, while a React workspace exposes the receipts, fraud signals, and evidence behind each result.
 
-![LedgerForge overview showing seeded wallet balances, recent payments, and journal verification](docs/images/overview.png)
+[**Open the live demo**](https://jonathannerd.github.io/LedgerForge/) · [Watch the walkthrough](docs/images/walkthrough.webp) · [Haskell technical guide](docs/TECHNICAL-GUIDE.md) · [Performance results](docs/PERFORMANCE.md)
 
-## Try it
+[![LedgerForge CI](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml/badge.svg?branch=codex%2Ffinancial-intelligence&event=pull_request)](https://github.com/jonathannerd/LedgerForge/actions/workflows/ci.yml) [![Public demonstration](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml/badge.svg?branch=codex%2Ffinancial-intelligence)](https://github.com/jonathannerd/LedgerForge/actions/workflows/pages.yml) [![MIT license](https://img.shields.io/badge/license-MIT-6848cb)](LICENSE)
 
-With Docker and the Compose plugin installed:
+![Public LedgerForge dashboard showing a guided tour, wallet balances, and verified journal data](docs/images/public-overview.png)
+
+## Three things to try
+
+1. **Run a contention workload.** Several commands compete for a shared wallet. Follow the accepted and rejected attempts, then replay the wallet before and after the winning payments.
+2. **Trace a suspicious payment.** Inspect its risk factors, follow nearby time-ordered routes, and compare its prior counterparty concentration with the surrounding graph.
+3. **Alter a journal copy.** Modify, duplicate, remove, or reorder a synthetic record and inspect the first failing chain check. A clean copy verifies against the same retained checkpoint.
+
+The public demo is a static browser workbench with deterministic Haskell-generated fixtures. It offers local playback, transaction search, graph exploration, replay, and a Web Crypto tampering experiment. Run rates in the demo control playback. Reconfigurable workers, measured latency, durable commands, live SSE, and signed exports are available in the local PostgreSQL workspace.
+
+## Run the full workspace
 
 ```bash
 docker compose up --build
 ```
 
-Open [LedgerForge at 127.0.0.1:8080](http://127.0.0.1:8080). The first launch seeds an empty database with a fictional payment network. PostgreSQL stores the workspace in a named volume. Set `LEDGERFORGE_SEED=0` before the first launch for an empty customer workspace with a funded treasury.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). An empty workspace is seeded with fictional wallets and transactions. The database uses a named volume and stays on the private Compose network. Set `LEDGERFORGE_SEED=0` for a genesis-only workspace. Use the full app with synthetic funds and trusted local operators. [Security and deployment model](docs/SECURITY.md)
 
-- **Post a payment and retry it.** Use the same idempotency key, wallets, and amount to receive the original receipt without creating a second posting. The receipt also supports a compensating reversal.
-- **Investigate a transaction.** Open Fraud Investigation to see the contributing signals and the 30-day trend. Use the [payment network](docs/images/network.png) to isolate high-risk routes or inspect a wallet’s counterparties.
-- **Check a historical balance.** In Event Journal, select an event or move the replay slider. Inspect both postings and the SHA-256 link, then compare the reconstructed balances.
-- **Run a workload.** Open Simulation Lab and try the default 1,200-payment run. It injects 100 retries and 63 oversized requests. Run the same configuration with one and four workers, then compare throughput, p50/p95 latency, and classification outcomes. Set the target rate to zero for an uncapped run.
+![LedgerForge simulation lab with live worker outcomes, a wallet balance chart, and verified run telemetry](docs/images/lab.png)
 
-The browser is served on loopback. The Compose database uses trust authentication on its private network and has no published port. LedgerForge is designed for synthetic funds and trusted local operators.
+### Native development and original CLI
 
-![LedgerForge simulation lab in dark mode after a verified 1,200-payment run](docs/images/lab.png)
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Browser["React workspace"] -->|"Commands and queries"| API["Typed Servant API"]
-    API -->|"Lock head and apply command"| Store["PostgreSQL transaction"]
-    Store --> Core["Pure Haskell transition"]
-    Core -->|"Event and balanced postings"| Store
-    Store --> Journal["SHA-256 journal and checkpoint"]
-    Store --> Views["Accounts, payments, schedules and alerts"]
-    Journal -->|"Verified suffix and replay"| Read["Committed STM snapshot"]
-    Read -->|"Queries and SSE"| Browser
-    API --> Lab["Isolated STM simulation"]
-    Lab --> Core
-```
-
-| Component | Implementation |
-| --- | --- |
-| Ledger | Private immutable state, integer USD minor units, typed errors, and balanced entry pairs |
-| Durability | PostgreSQL is the authority. The ordered journal reconstructs the ledger, and one transaction advances its checkpoint and updates projections. |
-| Scheduler | Selects due commands in timestamp and ID order. Settlement or terminal rejection is committed to the same journal. |
-| Integrity | SHA-256 over sequence, parent digest, and stored bytes. Full verification checks replay, postings, conservation, and database projections. |
-| Risk | Median and median absolute deviation, rolling velocity, prior counterparties, bounded directed-cycle searches, and inbound consolidation |
-| Interface | React, TypeScript, Vite, same-origin REST, resumable SSE, dashboard, payment flows, and light and dark modes |
-
-### Accounting model
-
-Wallets are debit-normal assets in a closed USD ledger. Genesis debits the treasury and credits synthetic issuance equity by $1,000,000. Opening a wallet adds a zero balance. A transfer of positive integer cents $x$ posts a credit of $x$ to the sender and a debit of $x$ to the recipient. Wallet balances remain nonnegative because a successful transfer requires available funds of at least $x$.
-
-A reversal creates a new payment in the opposite direction and leaves the original entry available for audit. Scheduling reserves an ID, while funds are checked at execution. Retries return the recorded outcome when the command and payload match.
-
-The accounting argument is an informal induction on accepted commands. The implementation is checked by unit tests, 300 QuickCheck sequences, the original 1,116-case transfer grid, concurrent STM and PostgreSQL tests, and browser tests. The [Haskell technical guide](docs/TECHNICAL-GUIDE.md) explains the model, boundaries, and test evidence in detail.
-
-### Fraud evaluation
-
-The reference scenario has 240 labelled payments. It includes routine payments, legitimate cycles and large payments, deliberately oversized cyclic exits, and lower-value suspicious outliers. At the high-risk cutoff of 60, the reference produced **8 true positives, 2 false positives, 228 true negatives, and 2 false negatives**. That is **80% precision, 80% recall, and a 0.87% false-positive rate**. At the lower cutoff of 30, the workspace queues a payment for review.
-
-These results characterize this seeded, synthetic scenario. The simulator also reports its own confusion matrix. A fast workload can trigger many velocity alerts, making the effect of timing and concurrency visible. Long workloads can also exhaust wallets through routine traffic, so the total rejection count can exceed deliberate overdraft injections. Scores are additive rule weights capped at 100. They are intended for investigation and never block payments.
-
-## Develop locally
-
-Use GHC **9.12.4**, Cabal, PostgreSQL 17 with its client development library, and Node.js 24. On Debian or Ubuntu, install `libpq-dev` and `pkg-config`. On macOS with Homebrew PostgreSQL, add its `bin` directory to `PATH` and its `lib/pkgconfig` directory to `PKG_CONFIG_PATH`.
-
-Run PostgreSQL locally and create a database named `ledgerforge` for the current user. In one terminal:
+Use GHC 9.12.4, Cabal, PostgreSQL 17 with `libpq` development headers, and Node.js 24. Point the API at a local database you have created:
 
 ```bash
 cabal update
 DATABASE_URL=postgresql://127.0.0.1:5432/ledgerforge LEDGERFORGE_SEED=1 cabal run ledgerforge-server
 ```
 
-In another terminal:
-
-```bash
-cd web
-npm ci
-npm run dev
-```
-
-Open [the Vite workspace](http://127.0.0.1:5173). To use a different API address, set `LEDGERFORGE_API` before starting Vite.
-
-The original terminal, demo, and standalone report still run:
+In another terminal, run `cd web && npm ci && npm run dev`. Vite proxies `/api` to port 8080. Set `LEDGERFORGE_API` for a different address.
 
 ```bash
 cabal run ledgerforge
-cabal run ledgerforge -- --empty
 cabal run ledgerforge -- --demo
 cabal run ledgerforge -- --report
 ```
 
-### API
+## Why Haskell
 
-All routes use the `/api` prefix. Responses encode minor-unit monetary values as decimal strings so clients can preserve integer precision. New payments accept USD decimal strings and a caller-supplied idempotency key.
+A payment command returns either a typed failure or a new ledger and receipt. The posting constructor accepts one positive amount and uses it for both legs. STM evaluates an isolated simulation’s command against the same immutable snapshot it publishes. Durable commands apply the same rules after acquiring a PostgreSQL checkpoint lock.
 
-| Method | Paths | Use |
-| --- | --- | --- |
-| GET | `/health`, `/ready` | Process health and PostgreSQL readiness |
-| GET, POST | `/accounts` | List wallets or open a zero-balance wallet |
-| GET, POST | `/transactions` | Search and page payments, or submit a payment |
-| GET, POST | `/transactions/:id`, `/transactions/:id/reverse` | Read a receipt or post a compensating reversal |
-| GET, POST | `/schedules` | List scheduled payments or create a schedule with an ISO 8601 execution time |
-| GET | `/overview`, `/graph` | Aggregates, balance history, and directed payment flows |
-| GET | `/journal`, `/journal/:sequence/replay`, `/integrity` | Read the chain, replay a prefix, and verify persisted state |
-| GET, POST | `/lab` | Read telemetry or submit an isolated synthetic workload |
-| GET | `/lab/integrity`, `/lab/journal/:sequence/replay` | Verify or replay the current simulation |
-| GET | `/stream` | SSE journal batches with sequence IDs and `Last-Event-ID` resumption |
+```mermaid
+flowchart LR
+    Browser["React workbench"] -->|"Typed REST and SSE"| API["Servant"]
+    API --> Store["PostgreSQL transaction"]
+    Store --> Engine["Pure ledger transition"]
+    Engine -->|"Event and posting pair"| Store
+    Store --> Journal["SHA-256 journal and projections"]
+    Journal -->|"Replay"| Verify["Accounting checks"]
+    Verify -->|"Optional Ed25519"| Cert["Portable certificate"]
+    Engine --> Lab["STM workloads"]
+    Engine --> Fixtures["Public browser fixtures"]
+```
 
-Payment filters are `q`, `account`, and `risk` (`LOW`, `REVIEW`, `HIGH`, or `FLAGGED`). Payment and journal listing use an exclusive `before` sequence and a `limit` from 1 to 100. Financial validation returns structured JSON errors with HTTP 400, 404, 409, or 422.
+A positive transfer of $x$ minor units produces $B_s'=B_s-x$ and $B_r'=B_r+x$. The sender must hold at least $x$, so the transfer leaves both wallets nonnegative and preserves their combined balance. Genesis posts equal issuance equity and treasury entries.
+
+The test suite compares the engine with an independently implemented integer accounting model across 500 generated command histories. A separate checker searches for a valid serial history for each of 60 concurrent executions. These tests complement 300 QuickCheck sequences, the original 1,116-case transfer grid, PostgreSQL recovery tests, and browser checks. The accounting argument and its scope are documented separately from executable evidence. [Verification guide](docs/TECHNICAL-GUIDE.md)
+
+## Integrity and investigation
+
+The verification view reports independent journal, posting, balance, and projection checks. An operator can export the journal with an Ed25519-signed checkpoint. The verification CLI replays the exact stored bytes and uses a separately obtained public key to verify the signed head. [Signing and verification instructions](docs/SECURITY.md#sign-and-verify-a-checkpoint)
+
+![Ledger verification checks and a rejected altered journal copy](docs/images/verification.png)
+
+Risk scoring uses a rolling median and median absolute deviation, outgoing velocity, amount-matched directed cycles, and concentration signals. The investigation view adds bounded temporal paths, strongly connected account groups, and counterparty HHI. Time-ordered paths show relationships between fungible balances.
+
+The evaluation used **1,200 synthetic payments across five held-out seeds**, separate from development seed 41. The label set includes legitimate unusual payments and suspicious variants designed to evade individual rules.
+
+| Cutoff | Precision | Recall | F1 | False-positive rate | TP / FP / TN / FN |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 30, 45, or 60 | 67.27% | 77.08% | 71.84% | 1.56% | 37 / 18 / 1,134 / 11 |
+| 75 | 33.33% | 6.25% | 10.53% | 0.52% | 3 / 6 / 1,146 / 45 |
+| 90 | — | 0.00% | 0.00% | 0.00% | 0 / 0 / 1,152 / 48 |
+
+At cutoff 90, precision is undefined because nothing was flagged. Results characterize this synthetic generator. Risk points guide investigation without changing accounting outcomes.
+
+## Measured performance
+
+On an Apple M4, posting and sealing 1,000 in-process payments averaged **14.00 ms**. Full verification of 4,048 entries averaged **92.46 ms**. Reading the latest 30 entries from that same journal took **0.31 µs** with lazy suffix iteration, down from **13.34 µs** for materializing and reversing the journal.
+
+In the loopback HTTP experiment, one-client p95 fell from **6.03 ms to 3.87 ms** across 300 payments after removing a second database read from payment responses. The eight-client sample showed worse tail latency, and all worker-count results are published. [Methodology, charts, scripts, and raw results](docs/PERFORMANCE.md)
+
+## API and testing
+
+All routes live under `/api`. Minor units are decimal strings, and new payments accept a USD decimal string with a caller-supplied idempotency key.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /health`, `GET /ready` | Process and database health |
+| `GET /overview`, `GET /graph` | Ledger totals, wallet history, and directed payment routes |
+| `GET /accounts`, `POST /accounts` | List and create wallets |
+| `GET /transactions`, `POST /transactions` | Search or submit payments |
+| `GET /transactions/:id`, `POST /transactions/:id/reverse` | Inspect or reverse a payment |
+| `GET /schedules`, `POST /schedules` | Read and schedule payments |
+| `GET /journal`, `GET /journal/:sequence/replay` | Journal explorer and historical reconstruction |
+| `GET /integrity`, `GET /assurance` | Summary and per-invariant verification |
+| `GET /assurance/certificate`, `GET /assurance/tamper/:operation` | Signed export or isolated synthetic experiment |
+| `GET /investigations/:id`, `GET /evaluation` | Temporal evidence and held-out results |
+| `GET /lab`, `POST /lab` | Workload telemetry, measured execution, and new STM runs |
+| `GET /lab/integrity`, `GET /lab/journal/:sequence/replay` | Investigate a simulation journal |
+| `GET /stream` | Committed SSE events with sequence IDs and `Last-Event-ID` resumption |
+
+Payment filters include `q`, `account`, and `risk`. List endpoints support an exclusive `before` sequence and a `limit` of 1–100. Schedule requests pair a payment with an ISO 8601 execution time.
 
 ```bash
 curl --fail-with-body http://127.0.0.1:8080/api/transactions \
   -H 'Content-Type: application/json' \
-  -d '{"idempotencyKey":"readme-payment-1","from":"treasury","to":"atlas-studio","dollars":"12.50"}'
-curl -N http://127.0.0.1:8080/api/stream
-```
+  -d '{"idempotencyKey":"readme-1","from":"treasury","to":"atlas-studio","dollars":"12.50"}'
 
-### Tests and benchmarks
-
-```bash
 cabal build all --enable-tests --enable-benchmarks
 LEDGERFORGE_TEST_DATABASE=postgresql://127.0.0.1:5432/ledgerforge \
   cabal test all --test-show-details=direct
-cabal bench ledgerforge-bench --benchmark-options='--time-limit 1 --resamples 1000'
+
 cd web
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm run lint && npm run typecheck && npm test
 npx playwright install chromium
 LEDGERFORGE_E2E_URL=http://127.0.0.1:8080 npm run test:e2e
 ```
 
-The PostgreSQL integration test creates and removes an isolated schema. The browser test uses a running seeded workspace, writes synthetic payments, and starts an in-memory simulation. CI builds and tests the engine on PostgreSQL, checks the original CLI, builds Docker Compose, and runs the browser suite against the composed services, including keyboard navigation and automated accessibility checks in both themes.
-
-Criterion measured these in-process workloads on an Apple M4 with GHC 9.12.4, Cabal's default library optimization, and two RTS capabilities. Values are mean times with the reported bootstrap confidence intervals. [Raw Criterion CSV](docs/criterion-m4.csv)
-
-| Workload | Mean | Confidence interval |
-| --- | ---: | ---: |
-| Sequential posting and hash sealing, 1,000 payments | 14.60 ms | 14.54–14.65 ms |
-| Full SHA-256, replay, and accounting verification, 1,048 entries | 17.25 ms | 17.18–17.35 ms |
-| STM posting and sealing, 1,000 payments, one worker | 12.92 ms | 12.87–12.98 ms |
-| STM posting and sealing, 1,000 payments, four workers | 13.52 ms | 13.48–13.56 ms |
-
-The single shared STM snapshot adds contention as worker count increases. These measurements exclude HTTP and PostgreSQL and describe one local run.
-
-### Scope and follow-on work
-
-The engine models a single closed currency, and the durable write path serializes all commits through one PostgreSQL checkpoint. Audit and historical replay are linear in the applicable journal prefix. The lab keeps run results in process, and the live workspace cache reconstructs from the journal after restart. The graph shows up to 16 accounts at once and exposes additional routes through its filters and inspector.
-
-The SHA-256 chain detects changes against the retained checkpoint. A writer who controls the journal and checkpoint could replace both, so independent anchoring would be required for stronger tamper evidence.
-
-Useful extensions include external checkpoint anchoring, read-model indexing and snapshots for large journals, authenticated operator roles, and evaluation on independently generated or consented datasets.
+The database integration tests create and remove a scratch schema. The browser suite uses a running seeded sandbox. The public deployment separately tests the static build under a project subpath, with no backend connection. [MIT license](LICENSE)

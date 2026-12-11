@@ -65,6 +65,8 @@ export function DemoLab({ select }: { select: (tx: Transaction) => void }) {
         </select></label>
         <button className="button secondary" onClick={() => saveJSON(`ledgerforge-${scenario}.json`, selected)}><Download size={16} /> Export scenario</button>
       </div>}
+      {frame?.summary.verification === "verified" && <p role="status">Recorded journal verified by Haskell.</p>}
+
       {frame && <label>Playback position<input type="range" min={0} max={max} value={index}
         onChange={e => { setPlaying(false); setIndex(e.target.valueAsNumber); setReplay(undefined) }} /><span>{index} / {max} attempts</span></label>}
     </section>

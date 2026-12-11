@@ -30,16 +30,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: haskell-actions/setup@v2
+        id: haskell
         with:
           ghc-version: '9.12.4'
           cabal-version: '3.14.2.0'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.haskell.outputs.cabal-store }}
+          key: ${{ runner.os }}-ghc-9.12.4-ledger-${{ hashFiles('cabal.project', 'ledgerforge.cabal') }}
+          restore-keys: ${{ runner.os }}-ghc-9.12.4-ledger-
       - run: sudo apt-get update && sudo apt-get install -y libpq-dev pkg-config
       - run: cabal update
-      - run: cabal build all --enable-tests --enable-benchmarks -j2
+      - run: cabal build all --enable-tests --enable-benchmarks -j4
       - run: cabal test all --test-show-details=direct -j2
       - run: cabal run ledgerforge -- --demo
       - run: cabal run ledgerforge -- --report
       - run: cabal bench ledgerforge-bench --benchmark-options='--iters 1'
+      - run: cabal run ledgerforge-storage-bench -- +RTS -T -RTS
+        env:
+          LEDGERFORGE_BENCH_DATABASE: ${{ env.LEDGERFORGE_TEST_DATABASE }}
 
   browser:
     name: React and Docker Compose

@@ -105,7 +105,8 @@ test('checks the workspace for automated accessibility violations in both themes
   await page.goto('/')
   const routes = [
     ['overview', 'Recent payments'], ['transactions', 'Transactions'], ['accounts', 'Customer wallets'],
-    ['network', 'Payment flows'], ['fraud', 'Risk activity'], ['journal', 'Integrity verified'], ['lab', 'Run telemetry'],
+    ['network', 'Payment flows'], ['fraud', 'Risk activity'], ['journal', 'Integrity verified'],
+    ['assurance', 'Money conservation'], ['lab', 'Run telemetry'],
   ]
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await page.getByRole('button', { name: 'Dark mode' }).click()
@@ -118,4 +119,20 @@ test('checks the workspace for automated accessibility violations in both themes
         `${theme} mode, ${route}`).toEqual([])
     }
   }
+})
+
+test('renders evidence for a fraud case and verifies an isolated journal copy', async ({ page }) => {
+  await page.goto('/#fraud')
+  await expect(page.getByRole('heading', { name: 'Threshold sensitivity' })).toBeVisible()
+  await page.getByRole('button', { name: 'Inspect lf-30-e' }).click()
+  await page.getByRole('button', { name: 'Trace related payments' }).click()
+  await expect(page.getByText('Concentration (HHI)')).toBeVisible()
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.getByRole('link', { name: 'Ledger verification' }).click()
+  await expect(page.getByRole('heading', { name: 'PostgreSQL projections' })).toBeVisible()
+  await page.getByRole('button', { name: 'Verify copy' }).click()
+  await expect(page.getByText('Alteration detected')).toBeVisible()
+  await page.getByLabel('Journal operation').selectOption('clean')
+  await page.getByRole('button', { name: 'Verify copy' }).click()
+  await expect(page.getByText('Chain accepted')).toBeVisible()
 })

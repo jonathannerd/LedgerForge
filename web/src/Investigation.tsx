@@ -3,7 +3,7 @@ import { GitFork } from 'lucide-react'
 import type { FlowStep, Investigation, Transaction } from './api'
 import { label, money, percent, timestamp } from './format'
 import { useRemote } from './state'
-import { Empty, Notice, Route } from './ui'
+import { Empty, Loading, Notice, Route } from './ui'
 
 export function FlowInvestigation({ transaction }: { transaction: Transaction }) {
   const [open, setOpen] = useState(false)
@@ -12,6 +12,8 @@ export function FlowInvestigation({ transaction }: { transaction: Transaction })
   return <section className="flow-investigation">
     <button className="button secondary" aria-expanded={open} onClick={() => setOpen(!open)}><GitFork size={17} />{open ? 'Hide fund-flow evidence' : 'Trace related payments'}</button>
     {open && <Notice error={result.error} />}
+    {open && !evidence && !result.error && <Loading />}
+
     {open && evidence && <>
       <div className="flow-context"><span>Transfers in ±24h <strong>{evidence.observedTransfers}</strong></span>
         <span>Prior counterparties <strong>{evidence.counterpartyCount}</strong></span>
