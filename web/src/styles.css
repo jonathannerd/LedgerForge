@@ -210,7 +210,7 @@ tbody tr:hover, .selected-row { background: var(--soft); }
 .panel-tabs button { display: inline-flex; gap: 7px; align-items: center; min-height: 51px; padding: 0 1px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); font-size: 13px; font-weight: 630; }
 .panel-tabs button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 14px 21px; }
-input:not([type='checkbox']):not([type='range']), select { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--panel); font-size: 13px; }
+input:not([type='checkbox']):not([type='radio']):not([type='range']), select { width: 100%; min-height: 36px; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--panel); font-size: 13px; }
 select { width: auto; padding-right: 21px; }
 .search { display: flex; min-width: 230px; flex: 1; align-items: center; gap: 8px; }
 .search svg { color: var(--muted); }

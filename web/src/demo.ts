@@ -1,12 +1,7 @@
 import type { Assurance, BalanceMark, Entry, EvaluationSuite, Graph, Investigation, Metrics, Overview,
   Replay, Run, TamperResult, Transaction, Workload } from './api'
 
-interface JournalRecord {
-  position: number
-  parentDigest: string
-  digestHex: string
-  payloadHex: string
-}
+import { verifyChain, type JournalRecord } from './challenge/journalCrypto'
 
 export interface Frame {
   summary: Run
@@ -37,14 +32,16 @@ interface Fixture {
   investigations: { id: string; report: Investigation }[]
 }
 
+export async function loadAsset<T>(name: string): Promise<T> {
+  const response = await fetch(new URL(`${import.meta.env.BASE_URL}${name}.json`, document.baseURI))
+  if (!response.ok) throw new Error('The Haskell demo data could not be loaded.')
+  return response.json() as Promise<T>
+}
+
 let pending: Promise<Fixture> | undefined
 
 export function loadFixture() {
-  pending ??= fetch(new URL(`${import.meta.env.BASE_URL}fixture.json`, document.baseURI))
-    .then(response => {
-      if (!response.ok) throw new Error('The Haskell demo fixture could not be loaded.')
-      return response.json() as Promise<Fixture>
-    }).catch(error => { pending = undefined; throw error })
+  pending ??= loadAsset<Fixture>('fixture').catch(error => { pending = undefined; throw error })
   return pending
 }
 
@@ -64,38 +61,15 @@ function page<T>(values: T[], params: URLSearchParams, sequence: (value: T) => n
   return { items, nextBefore: eligible.length > size ? sequence(items[size - 1]!) : null }
 }
 
-const text = new TextEncoder()
-const hex = (values: Uint8Array) => Array.from(values, x => x.toString(16).padStart(2, '0')).join('')
-
 async function checkCopy(data: Fixture, alteration: string): Promise<TamperResult> {
   const rows = data.records.map(row => ({ ...row }))
   if (alteration === 'modify') rows[0]!.payloadHex += '20'
   if (alteration === 'remove') rows.shift()
   if (alteration === 'duplicate') rows.unshift(rows[0]!)
   if (alteration === 'reorder') [rows[0], rows[1]] = [rows[1]!, rows[0]!]
-  let parent = '0'.repeat(64)
-  let explanation = ''
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i]!
-    if (row.position !== i + 1 || row.parentDigest !== parent) {
-      explanation = `Record ${i + 1} breaks the sequence or parent link.`
-      break
-    }
-    const prefix = text.encode(`ledgerforge/event/v1\n${row.position}\n${parent}\n`)
-    const bytes = new Uint8Array(prefix.length + row.payloadHex.length / 2)
-    bytes.set(prefix)
-    row.payloadHex.match(/../g)?.forEach((pair, offset) => { bytes[prefix.length + offset] = Number.parseInt(pair, 16) })
-    const digest = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
-    if (digest !== row.digestHex) {
-      explanation = `Record ${i + 1} fails the SHA-256 comparison against its stored digest.`
-      break
-    }
-    parent = digest
-  }
-  if (!explanation && (parent !== data.assurance.digestChecked || rows.length !== data.assurance.sequenceChecked))
-    explanation = 'The copy differs from the retained Haskell checkpoint.'
-  return { alteration, chainAccepted: !explanation, originalRows: data.records.length,
-    alteredRows: rows.length, explanation: explanation || 'Web Crypto verified every record against the exported checkpoint.' }
+  const check = await verifyChain(rows, data.assurance)
+  return { alteration, chainAccepted: check.accepted, originalRows: data.records.length, alteredRows: rows.length,
+    explanation: check.accepted ? 'Web Crypto verified every record against the exported checkpoint.' : check.explanation }
 }
 
 export async function demoRequest<T>(path: string, init?: RequestInit): Promise<T> {

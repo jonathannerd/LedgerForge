@@ -1,7 +1,7 @@
 {
   "name": "ledgerforge-web",
   "private": true,
-  "version": "0.2.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run src/",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:reference": "LEDGERFORGE_VERIFY_REFERENCES=1 vitest run src/challenge/model.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.0",

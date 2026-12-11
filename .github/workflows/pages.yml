@@ -2,28 +2,22 @@ name: Public demonstration
 
 on:
   push:
-    branches: [main, codex/financial-intelligence]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ledgerforge-pages
+  group: ledgerforge-pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  publish:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/financial-intelligence'
+  build:
+    name: Static challenges and Haskell parity
     runs-on: ubuntu-latest
     timeout-minutes: 22
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,7 +45,7 @@ jobs:
       - working-directory: web
         env:
           VITE_LEDGERFORGE_DEMO: '1'
-        run: npm ci && npm run build
+        run: npm ci && npm run test:reference && npm run build
       - working-directory: web
         run: npx playwright install --with-deps chromium
       - working-directory: web
@@ -68,7 +62,21 @@ jobs:
           done
           npm run test:e2e
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: web/dist
+  publish:
+    name: Deploy GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
       - uses: actions/deploy-pages@v4
         id: publish

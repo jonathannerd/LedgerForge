@@ -6,12 +6,12 @@ import { AccountIcon, Badge, Empty, Heading, Loading, Notice, Route } from './ui
 
 const dimensions = { w: 770, h: 440 }
 
-export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }) {
+export function NetworkGraph({ graph, pulse, showRisk = true }: { graph: Graph; pulse?: Attempt; showRisk?: boolean }) {
   const marker = useId()
   const [active, setActive] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [highOnly, setHighOnly] = useState(false)
-  const visible = graph.edges.filter(e => (!active || active === e.source || active === e.target) && (!highOnly || e.maximumRisk >= 60))
+  const visible = graph.edges.filter(e => (!active || active === e.source || active === e.target) && (!showRisk || !highOnly || e.maximumRisk >= 60))
   const key = (e: Edge) => `${e.source}/${e.target}`
   const prominent = new Set<string>(active ? [active] : [])
   for (const edge of visible) {
@@ -44,7 +44,7 @@ export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }
       <div className="graph-filters"><select aria-label="Focus account" value={active} onChange={e => { setActive(e.target.value); setSelected(null) }}>
         <option value="">All accounts</option>{graph.nodes.map(a => <option key={a.account} value={a.account}>{label(a.account)}</option>)}
       </select>
-      <label className="checkbox"><input type="checkbox" checked={highOnly} onChange={e => { setHighOnly(e.target.checked); setSelected(null) }} /> High risk only</label></div>
+      {showRisk && <label className="checkbox"><input type="checkbox" checked={highOnly} onChange={e => { setHighOnly(e.target.checked); setSelected(null) }} /> High risk only</label>}</div>
     </div>
     <div className="graph-content">
       <div className="graph-canvas"><svg viewBox={`0 0 ${dimensions.w} ${dimensions.h}`} aria-hidden>
@@ -61,7 +61,7 @@ export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }
         {[...visible].reverse().map(edge => {
           const d = path(edge)
           if (!d) return null
-          const risk = edge.maximumRisk >= 60
+          const risk = showRisk && edge.maximumRisk >= 60
           const highlighted = selected === key(edge)
           return <g key={key(edge)}>
             <path d={d} className={`graph-edge ${risk ? 'risk' : ''} ${highlighted ? 'selected' : ''}`}
@@ -84,7 +84,7 @@ export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }
             <text y="43" textAnchor="middle" className="graph-label">{label(a.account)}</text>
           </g>
         })}
-      </svg><div className="graph-legend"><span><i /> Payment route</span><span><i /> High-risk route</span></div></div>
+      </svg><div className="graph-legend"><span><i /> Payment route</span>{showRisk && <span><i /> High-risk route</span>}</div></div>
       <div className="graph-inspector">
         {chosen ? <div className="identity"><AccountIcon name={chosen.account} /><div><strong>{label(chosen.account)}</strong><small>{money(chosen.balanceMinor)} balance</small></div></div>
           : <h3>Routes</h3>}
@@ -92,7 +92,7 @@ export function NetworkGraph({ graph, pulse }: { graph: Graph; pulse?: Attempt }
           <button onClick={() => setSelected(selected === key(edge) ? null : key(edge))} aria-pressed={selected === key(edge)}>
             <Route from={edge.source} to={edge.target} />
             <span><strong>{money(edge.volumeMinor)}</strong><small>{integer(edge.count)} payments</small></span>
-            {selected === key(edge) && <Badge level={edge.maximumRisk >= 60 ? 'HIGH' : edge.maximumRisk >= 30 ? 'REVIEW' : 'LOW'} />}
+            {showRisk && selected === key(edge) && <Badge level={edge.maximumRisk >= 60 ? 'HIGH' : edge.maximumRisk >= 30 ? 'REVIEW' : 'LOW'} />}
           </button>
         </li>)}</ul> : <Empty text="No routes for this selection." />}
       </div>

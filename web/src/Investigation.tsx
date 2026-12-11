@@ -14,7 +14,12 @@ export function FlowInvestigation({ transaction }: { transaction: Transaction })
     {open && <Notice error={result.error} />}
     {open && !evidence && !result.error && <Loading />}
 
-    {open && evidence && <>
+    {open && evidence && <FlowEvidence evidence={evidence} />}
+  </section>
+}
+
+export function FlowEvidence({ evidence }: { evidence: Investigation }) {
+  return <>
       <div className="flow-context"><span>Transfers in ±24h <strong>{evidence.observedTransfers}</strong></span>
         <span>Prior counterparties <strong>{evidence.counterpartyCount}</strong></span>
         <span>Concentration (HHI) <strong>{percent(evidence.concentration)}</strong></span></div>
@@ -22,8 +27,7 @@ export function FlowInvestigation({ transaction }: { transaction: Transaction })
       <PathGroup title="Incoming routes before this payment" paths={evidence.incomingPaths} />
       <PathGroup title="Outgoing routes after this payment" paths={evidence.outgoingPaths} />
       <p className="muted">Paths show time-ordered relationships between wallets. Funds in a wallet are fungible.</p>
-    </>}
-  </section>
+  </>
 }
 
 function PathGroup({ title, paths }: { title: string; paths: FlowStep[][] }) {
